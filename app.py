@@ -1,12 +1,14 @@
 """
-Presentación interactiva · Proyecto final de Estadística Avanzada (Ames, Iowa)
+Presentación (≈ 8 min) · Proyecto final de Estadística Avanzada · Ames, Iowa
 
-Muestra los RESULTADOS del notebook `Proyecto_Final_Ames.ipynb` (figuras, tablas y textos
-extraídos con `extraer_resultados.py`) y añade widgets en vivo para explicarlos.
+Dashboard condensado: 8 secciones, una por minuto. Los resultados provienen del notebook
+(`extraer_resultados.py` → carpeta `resultados/`) y los widgets usan `datos/`.
 
     streamlit run app.py
 """
+import itertools
 import json
+from contextlib import contextmanager
 from pathlib import Path
 
 import altair as alt
@@ -19,34 +21,118 @@ import streamlit as st
 from numpy.polynomial import chebyshev as cheb
 from sklearn.linear_model import Lasso, Ridge, lasso_path
 from sklearn.model_selection import KFold
+from statsmodels.stats.outliers_influence import variance_inflation_factor
 
 RAIZ = Path(__file__).parent
-RES = RAIZ / "resultados"
-DATOS = RAIZ / "datos"
+RES, DATOS = RAIZ / "resultados", RAIZ / "datos"
 
-st.set_page_config(page_title="Ames · Proyecto final", page_icon="🏠", layout="wide")
+st.set_page_config(page_title="Ames · Proyecto final", page_icon="🏠", layout="wide", initial_sidebar_state="expanded")
 
 CURATED = ["OverallQual", "OverallCond", "GrLivArea", "TotalBsmtSF", "GarageCars", "GarageArea", "LogLotArea",
            "HouseAge", "RemodAge", "FullBath", "TotRmsAbvGrd", "Fireplaces", "KitchenQual", "ExterQual", "BsmtQual",
            "WoodDeckSF", "OpenPorchSF", "CentralAir"]
 
-plt.rcParams.update({"axes.grid": True, "grid.alpha": .3, "axes.spines.top": False, "axes.spines.right": False})
+# paleta de la plantilla
+CYAN, MAGENTA, AZUL, SLATE, CARD = "#12b5d6", "#c35fc9", "#6aa3d9", "#3b5563", "#f7f9fb"
+
+plt.rcParams.update({"axes.grid": True, "grid.alpha": .25, "axes.spines.top": False, "axes.spines.right": False,
+                     "figure.facecolor": CARD, "axes.facecolor": CARD, "savefig.facecolor": CARD,
+                     "text.color": "#2f4858", "axes.labelcolor": "#2f4858", "xtick.color": "#2f4858", "ytick.color": "#2f4858",
+                     "axes.edgecolor": "#9fb0bb", "font.size": 9})
+
+# ============================================================================ estilo
+st.markdown(f"""
+<style>
+.stApp {{ background: {SLATE}; }}
+header[data-testid="stHeader"] {{ background: transparent; }}
+.block-container {{ padding-top: 1.2rem; padding-bottom: 2rem; max-width: 1450px; }}
+#MainMenu, footer {{ visibility: hidden; }}
+
+/* barra lateral con degradado y menú */
+section[data-testid="stSidebar"] {{ background: linear-gradient(180deg, #00c8e6 0%, {AZUL} 45%, #cc66cc 100%); }}
+section[data-testid="stSidebar"] * {{ color: #fff !important; }}
+section[data-testid="stSidebar"] div[role="radiogroup"] {{ gap: 0; }}
+section[data-testid="stSidebar"] label[data-testid="stRadioOption"] {{
+    display: flex !important; width: 100% !important; margin: 0 !important; padding: .8rem .6rem !important;
+    border-bottom: 1px solid rgba(255,255,255,.35); text-transform: uppercase; font-weight: 600; font-size: .78rem;
+    letter-spacing: .03em; cursor: pointer; }}
+section[data-testid="stSidebar"] label[data-testid="stRadioOption"] > div > div:first-child {{ display: none !important; }}
+section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] {{ background: rgba(0,60,100,.45); }}
+.side-t {{ font-weight: 800; font-size: 1.15rem; letter-spacing: .06em; margin: .2rem 0 .1rem 0; }}
+.side-s {{ font-size: .72rem; opacity: .9; margin-bottom: .9rem; }}
+
+/* barra superior */
+.topbar {{ display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid rgba(255,255,255,.25);
+    padding: 0 .2rem .6rem .2rem; margin-bottom: 1rem; }}
+.tb-t {{ color: #fff; font-weight: 700; font-size: 1.35rem; letter-spacing: .02em; }}
+.tb-s {{ color: #cfe3ea; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; }}
+
+/* tarjetas KPI */
+.kpi {{ background: {CARD}; box-shadow: 0 3px 8px rgba(0,0,0,.35); text-align: center; margin-bottom: 1rem; }}
+.kpi-v {{ color: {SLATE}; font-size: 2.1rem; font-weight: 600; padding: .6rem .3rem .45rem .3rem; line-height: 1.1; }}
+.kpi-l {{ color: #fff; font-size: .82rem; font-weight: 600; padding: .45rem .4rem; }}
+.g0 {{ background: linear-gradient(90deg, #cc66cc, #00c8e6); }}
+.g1 {{ background: linear-gradient(90deg, #00c8e6, #cc66cc); }}
+.g2 {{ background: linear-gradient(90deg, #6aa3d9, #cc66cc); }}
+
+/* tarjetas de contenido */
+[class*="st-key-card_"] {{ background: {CARD}; box-shadow: 0 3px 8px rgba(0,0,0,.35); padding: 0 1rem 1rem 1rem; margin-bottom: 1rem; gap: .6rem; }}
+.card-h {{ margin: 0 -1rem .3rem -1rem; padding: .55rem 1rem; color: #fff; font-weight: 600; font-size: .8rem;
+    text-transform: uppercase; letter-spacing: .06em; background: linear-gradient(90deg, #c070d0, #12b5d6); }}
+
+/* franja «vimos → decidimos» */
+.dec {{ display: flex; gap: 1rem; align-items: center; background: {CARD}; box-shadow: 0 3px 8px rgba(0,0,0,.35);
+    border-left: 8px solid; border-image: linear-gradient(180deg, #cc66cc, #00c8e6) 1; padding: .8rem 1.1rem; color: #2f4858; font-size: .95rem; }}
+.dec > div {{ flex: 1; }}
+.dec span {{ display: block; font-size: .68rem; font-weight: 800; letter-spacing: .1em; color: {MAGENTA}; }}
+.dec .arr {{ flex: 0 0 auto; font-size: 1.6rem; color: {CYAN}; }}
+
+/* pastillas y ruta */
+.chip {{ display: inline-block; background: linear-gradient(90deg, #c070d0, #12b5d6); color: #fff; font-weight: 700; font-size: .75rem;
+    padding: .1rem .55rem; margin-right: .5rem; }}
+.hyp {{ color: #2f4858; margin: .35rem 0; font-size: .95rem; }}
+.ruta {{ display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }}
+.paso {{ background: #e3eaef; color: #2f4858; font-weight: 600; font-size: .8rem; padding: .4rem .7rem; }}
+.paso b {{ color: {MAGENTA}; margin-right: .35rem; }}
+.sep {{ color: {CYAN}; font-weight: 800; }}
+.concl {{ display: flex; gap: .8rem; align-items: baseline; margin: .45rem 0; color: #2f4858; font-size: .93rem; }}
+.ok, .med {{ flex: 0 0 auto; color: #fff; font-weight: 800; font-size: .78rem; padding: .1rem .5rem; }}
+.ok {{ background: {CYAN}; }} .med {{ background: {MAGENTA}; }}
+</style>
+""", unsafe_allow_html=True)
+
+CNT = itertools.count()
 
 
-# ============================================================================ utilidades
+# ============================================================================ componentes
+@contextmanager
+def card(titulo):
+    with st.container(key=f"card_{next(CNT)}"):
+        st.markdown(f'<div class="card-h">{titulo}</div>', unsafe_allow_html=True)
+        yield
+
+
+def barra(titulo, sub):
+    st.markdown(f'<div class="topbar"><div class="tb-t">{titulo}</div><div class="tb-s">{sub}</div></div>', unsafe_allow_html=True)
+
+
+def kpis(items):
+    for i, (c, (v, l)) in enumerate(zip(st.columns(len(items)), items)):
+        c.markdown(f'<div class="kpi"><div class="kpi-v">{v}</div><div class="kpi-l g{i % 3}">{l}</div></div>', unsafe_allow_html=True)
+
+
+def decision(vimos, decidimos):
+    st.markdown(f'<div class="dec"><div><span>VIMOS</span>{vimos}</div><div class="arr">➜</div>'
+                f'<div><span>DECIDIMOS</span>{decidimos}</div></div>', unsafe_allow_html=True)
+
+
 @st.cache_data
-def manifiesto():
-    return json.loads((RES / "manifest.json").read_text(encoding="utf-8"))
+def tabla(celda, k):
+    return pd.read_csv(RES / f"c{celda:03d}_{k}.csv", index_col=0)
 
 
-@st.cache_data
-def leer_md(n):
-    return (RES / f"md_{n:03d}.md").read_text(encoding="utf-8")
-
-
-@st.cache_data
-def leer_tabla(archivo):
-    return pd.read_csv(RES / archivo, index_col=0)
+def img(celda, k):
+    st.image(str(RES / f"c{celda:03d}_{k}.png"), width="stretch")
 
 
 @st.cache_data
@@ -54,66 +140,13 @@ def datos():
     return pd.read_csv(DATOS / "ames_limpio.csv", index_col="Id")
 
 
-def _fmt(v):
-    if pd.isna(v):
-        return "—"
-    return f"{v:,.0f}" if abs(v) >= 1000 else f"{v:.4g}"
-
-
-def tabla(archivo, estatica=False):
-    df = leer_tabla(archivo)
-    if estatica:
-        st.table(df)
-        return
-    num = df.select_dtypes("number").columns
-    st.dataframe(df.style.format(_fmt, subset=list(num)), width="stretch")
-
-
-def mostrar(celda, tipos=None, idx=None, expander_texto=True, titulo_texto="Ver salida completa", estatica=False):
-    """Muestra las salidas guardadas de una celda del notebook (imagen / tabla / texto)."""
-    idx = [idx] if isinstance(idx, int) else idx
-    for k, it in enumerate(manifiesto().get(str(celda), [])):
-        if (tipos and it["tipo"] not in tipos) or (idx is not None and k not in idx):
-            continue
-        ruta = RES / it["archivo"]
-        if it["tipo"] == "imagen":
-            st.image(str(ruta), width="stretch")
-        elif it["tipo"] == "tabla":
-            tabla(it["archivo"], estatica=estatica)
-        else:
-            txt = ruta.read_text(encoding="utf-8")
-            if expander_texto:
-                with st.expander(titulo_texto):
-                    st.code(txt, language=None)
-            else:
-                st.code(txt, language=None)
-
-
-def nota(*celdas, titulo="📓 Explicación del notebook"):
-    with st.expander(titulo):
-        for n in celdas:
-            st.markdown(leer_md(n))
-
-
-def puntos(lista, titulo="🎤 Para explicar"):
-    with st.expander(titulo, expanded=False):
-        for p in lista:
-            st.markdown(f"- {p}")
-
-
-def encabezado(titulo, objetivo):
-    st.title(titulo)
-    st.caption(objetivo)
-
-
-def metricas(items):
-    cols = st.columns(len(items))
-    for c, it in zip(cols, items):
-        c.metric(*it, delta_color="off")
-
-
 def usd(v):
     return f"${v:,.0f}"
+
+
+def mostrar_fig(fig):
+    st.pyplot(fig)
+    plt.close(fig)
 
 
 # ============================================================================ modelos en vivo
@@ -133,6 +166,21 @@ def m_barrio():
 
 
 @st.cache_data
+def coef_estandarizados():
+    d = datos()
+    Xs = (d[CURATED] - d[CURATED].mean()) / d[CURATED].std()
+    r = sm.OLS(d.LogPrice, sm.add_constant(Xs)).fit()
+    ci = r.conf_int().drop("const")
+    return pd.DataFrame({"coef": r.params.drop("const"), "lo": ci[0], "hi": ci[1], "p": r.pvalues.drop("const")})
+
+
+@st.cache_data
+def vifs():
+    X = sm.add_constant(datos()[CURATED].astype(float))
+    return pd.Series([variance_inflation_factor(X.values, i) for i in range(1, X.shape[1])], index=CURATED).sort_values()
+
+
+@st.cache_data
 def curva_cv_polinomio():
     d = datos()
     x, y = d.Age10.to_numpy(), d.LogPrice.to_numpy()
@@ -146,7 +194,7 @@ def curva_cv_polinomio():
             lo, hi = x[tr].min(), x[tr].max()
             bt = np.linalg.lstsq(base(x[tr], g, lo, hi), y[tr], rcond=None)[0]
             err.append(np.mean((y[te] - base(x[te], g, lo, hi) @ bt) ** 2))
-        filas.append({"grado": g, "MSE entrenamiento": np.mean((y - A @ b) ** 2), "MSE validación cruzada (10-fold)": np.mean(err)})
+        filas.append({"grado": g, "train": np.mean((y - A @ b) ** 2), "cv": np.mean(err)})
     return pd.DataFrame(filas).set_index("grado")
 
 
@@ -182,568 +230,431 @@ def bootstrap_coef(B, semilla):
 
 
 # ============================================================================ widgets
-def w_regresion_simple():
+def w_simple():
     d, m = datos(), m_slr()
-    st.subheader("🔧 Prueba tú: ¿cuánto cuesta una casa de X pies²?")
     area = st.slider("Superficie habitable (pies²)", int(d.GrLivArea.min()), int(d.GrLivArea.max()), 1500, step=50, key="slr_area")
     pr = m.get_prediction(pd.DataFrame({"GLA100": [area / 100]})).summary_frame(alpha=.05).iloc[0]
     c = st.columns(3)
-    c[0].metric("Precio típico (mediana)", usd(np.exp(pr["mean"])))
-    c[1].metric("IC 95 % del precio típico", f"{usd(np.exp(pr.mean_ci_lower))} – {usd(np.exp(pr.mean_ci_upper))}")
+    c[0].metric("Precio típico", usd(np.exp(pr["mean"])))
+    c[1].metric("IC 95 % del típico", f"{usd(np.exp(pr.mean_ci_lower))} – {usd(np.exp(pr.mean_ci_upper))}")
     c[2].metric("IP 95 % de UNA casa", f"{usd(np.exp(pr.obs_ci_lower))} – {usd(np.exp(pr.obs_ci_upper))}")
     g = pd.DataFrame({"GLA100": np.linspace(d.GLA100.min(), d.GLA100.max(), 100)})
     sf = m.get_prediction(g).summary_frame()
-    fig, ax = plt.subplots(figsize=(9, 4.2))
-    ax.scatter(d.GrLivArea, d.SalePrice / 1000, s=8, alpha=.3, color="gray")
-    ax.fill_between(g.GLA100 * 100, np.exp(sf.obs_ci_lower) / 1000, np.exp(sf.obs_ci_upper) / 1000, alpha=.12, color="r", label="IP 95 %")
-    ax.fill_between(g.GLA100 * 100, np.exp(sf.mean_ci_lower) / 1000, np.exp(sf.mean_ci_upper) / 1000, alpha=.5, color="r", label="IC 95 % de la media")
-    ax.plot(g.GLA100 * 100, np.exp(sf["mean"]) / 1000, "r", lw=2)
+    fig, ax = plt.subplots(figsize=(8, 3.3))
+    ax.scatter(d.GrLivArea, d.SalePrice / 1000, s=6, alpha=.25, color="gray")
+    ax.fill_between(g.GLA100 * 100, np.exp(sf.obs_ci_lower) / 1000, np.exp(sf.obs_ci_upper) / 1000, alpha=.18, color=MAGENTA, label="IP 95 % (una casa)")
+    ax.fill_between(g.GLA100 * 100, np.exp(sf.mean_ci_lower) / 1000, np.exp(sf.mean_ci_upper) / 1000, alpha=.7, color=CYAN, label="IC 95 % (precio típico)")
+    ax.plot(g.GLA100 * 100, np.exp(sf["mean"]) / 1000, color=SLATE, lw=2)
     ax.axvline(area, color="k", ls="--", lw=1)
-    ax.set(xlabel="GrLivArea (pies²)", ylabel="Precio (miles de USD)"); ax.legend()
-    st.pyplot(fig); plt.close(fig)
-    st.caption("La banda estrecha acota el precio *típico*; la ancha, el de *una* casa individual (incluye el ruido σ²).")
+    ax.set(xlabel="Superficie habitable (pies²)", ylabel="Precio (miles de USD)"); ax.legend(fontsize=8)
+    mostrar_fig(fig)
 
 
 def w_calculadora():
     d, m = datos(), m_multi()
-    med = d[CURATED].median()
-    st.subheader("🔧 Calculadora de precio (modelo de 18 variables)")
-    st.caption("Mueve las variables principales; el resto está en la mediana de Ames (ábrelas abajo si quieres cambiarlas).")
+    v = d[CURATED].median().to_dict()
     c = st.columns(3)
-    v = {}
-    v["OverallQual"] = c[0].slider("Calidad general (1–10)", 1, 10, int(med.OverallQual), key="k_oq")
-    v["GrLivArea"] = c[1].slider("Superficie habitable (pies²)", 400, 4000, int(med.GrLivArea), step=50, key="k_gla")
-    v["TotalBsmtSF"] = c[2].slider("Sótano (pies²)", 0, 3000, int(med.TotalBsmtSF), step=50, key="k_bs")
+    v["OverallQual"] = c[0].slider("Calidad general (1–10)", 1, 10, int(v["OverallQual"]), key="k_oq")
+    v["GrLivArea"] = c[1].slider("Superficie habitable (pies²)", 400, 4000, int(v["GrLivArea"]), step=50, key="k_gla")
+    v["TotalBsmtSF"] = c[2].slider("Sótano (pies²)", 0, 3000, int(v["TotalBsmtSF"]), step=50, key="k_bs")
     c = st.columns(3)
-    v["GarageCars"] = c[0].slider("Cochera (autos)", 0, 4, int(med.GarageCars), key="k_gc")
-    v["HouseAge"] = c[1].slider("Antigüedad (años)", 0, 140, int(med.HouseAge), key="k_ha")
+    v["GarageCars"] = c[0].slider("Cochera (autos)", 0, 4, int(v["GarageCars"]), key="k_gc")
+    v["HouseAge"] = c[1].slider("Antigüedad (años)", 0, 140, int(v["HouseAge"]), key="k_ha")
     v["CentralAir"] = int(c[2].toggle("Aire acondicionado central", value=True, key="k_ca"))
-    with st.expander("Más variables"):
-        c = st.columns(3)
-        v["OverallCond"] = c[0].slider("Estado general (1–10)", 1, 10, int(med.OverallCond), key="k_oc")
-        v["GarageArea"] = c[1].slider("Superficie cochera (pies²)", 0, 1400, int(med.GarageArea), step=20, key="k_ga")
-        v["LogLotArea"] = float(np.log(c[2].slider("Terreno (pies²)", 1500, 40000, int(np.exp(med.LogLotArea)), step=250, key="k_lot")))
-        v["RemodAge"] = c[0].slider("Años desde remodelación", 0, 60, int(med.RemodAge), key="k_ra")
-        v["FullBath"] = c[1].slider("Baños completos", 0, 4, int(med.FullBath), key="k_fb")
-        v["TotRmsAbvGrd"] = c[2].slider("Habitaciones sobre el suelo", 2, 14, int(med.TotRmsAbvGrd), key="k_tr")
-        v["Fireplaces"] = c[0].slider("Chimeneas", 0, 3, int(med.Fireplaces), key="k_fp")
-        v["KitchenQual"] = c[1].slider("Calidad de cocina (1–5)", 1, 5, int(med.KitchenQual), key="k_kq")
-        v["ExterQual"] = c[2].slider("Calidad exterior (1–5)", 1, 5, int(med.ExterQual), key="k_eq")
-        v["BsmtQual"] = c[0].slider("Calidad de sótano (0–5)", 0, 5, int(med.BsmtQual), key="k_bq")
-        v["WoodDeckSF"] = c[1].slider("Terraza de madera (pies²)", 0, 600, int(med.WoodDeckSF), step=10, key="k_wd")
-        v["OpenPorchSF"] = c[2].slider("Porche abierto (pies²)", 0, 400, int(med.OpenPorchSF), step=10, key="k_op")
     pr = m.get_prediction(pd.DataFrame([v])[CURATED]).summary_frame(alpha=.05).iloc[0]
     c = st.columns(2)
     c[0].metric("Precio estimado (mediana)", usd(np.exp(pr["mean"])))
-    c[1].metric("Intervalo de predicción 95 % (una casa)", f"{usd(np.exp(pr.obs_ci_lower))} – {usd(np.exp(pr.obs_ci_upper))}")
-    st.caption("Modelo MCO de la sección 4 ajustado con las 1,458 casas. Al deshacer el logaritmo, el resultado es una mediana, no una media.")
+    c[1].metric("Intervalo de predicción 95 %", f"{usd(np.exp(pr.obs_ci_lower))} – {usd(np.exp(pr.obs_ci_upper))}")
+    st.caption("Las demás variables están en la mediana de Ames.")
 
 
-def w_barrio():
-    d, m = datos(), m_barrio()
-    barrios = sorted(d.Neighborhood.unique())
-    st.subheader("🔧 Compara dos barrios a igual superficie")
-    c = st.columns(3)
-    a = c[0].selectbox("Barrio A", barrios, index=barrios.index("NAmes"), key="nb_a")
-    b = c[1].selectbox("Barrio B", barrios, index=barrios.index("NridgHt") if "NridgHt" in barrios else 0, key="nb_b")
-    area = c[2].slider("Superficie (pies²)", 600, 3500, 1500, step=50, key="nb_area")
-    p = lambda n: float(np.exp(m.predict(pd.DataFrame({"GLA100": [area / 100], "Neighborhood": [n]}))[0]))
-    pa, pb = p(a), p(b)
-    c = st.columns(3)
-    c[0].metric(f"Precio típico en {a}", usd(pa))
-    c[1].metric(f"Precio típico en {b}", usd(pb))
-    c[2].metric("B frente a A", f"{(pb / pa - 1) * 100:+.1f} %")
-    st.caption("Modelo `LogPrice ~ GLA100 + Barrio` (sección 5.2). Los barrios con menos de 20 casas están agrupados en «Otros».")
-
-
-def w_polinomio():
+def w_curva():
     d, cv = datos(), curva_cv_polinomio()
-    st.subheader("🔧 ¿Qué grado de polinomio necesita la antigüedad?")
-    g = st.slider("Grado del polinomio", 1, 8, 2, key="pol_g")
+    g = st.slider("Grado del polinomio en la antigüedad", 1, 8, 1, key="curva_g")
     x, y = d.Age10.to_numpy(), d.LogPrice.to_numpy()
     lo, hi = x.min(), x.max()
     base = lambda x_, gr: cheb.chebvander(2 * (x_ - lo) / (hi - lo) - 1, gr)
     u = np.linspace(lo, hi, 300)
     curva = lambda gr: base(u, gr) @ np.linalg.lstsq(base(x, gr), y, rcond=None)[0]
-    r2 = 1 - cv.loc[g, "MSE entrenamiento"] / np.var(y)
-    c = st.columns(3)
-    c[0].metric("R² (con todos los datos)", f"{r2:.3f}")
-    c[1].metric("MSE de entrenamiento", f"{cv.loc[g, 'MSE entrenamiento']:.4f}")
-    c[2].metric("MSE de validación cruzada", f"{cv.loc[g, 'MSE validación cruzada (10-fold)']:.4f}")
-    fig, ax = plt.subplots(1, 2, figsize=(12, 4.2))
-    ax[0].scatter(d.HouseAge, d.LogPrice, s=8, alpha=.25, color="gray")
-    if g != 2:
-        ax[0].plot(u * 10, curva(2), "b--", lw=1.5, label="grado 2 (referencia)")
-    ax[0].plot(u * 10, curva(g), "r", lw=2.5, label=f"grado {g}")
-    ax[0].set(xlabel="Antigüedad (años)", ylabel="log(precio)", ylim=(10.3, 13.4)); ax[0].legend()
-    ax[1].plot(cv.index, cv["MSE entrenamiento"], "o-", label="entrenamiento (siempre baja)")
-    ax[1].plot(cv.index, cv["MSE validación cruzada (10-fold)"], "o-", label="validación cruzada")
-    ax[1].axvline(g, color="r", ls="--", lw=1)
-    ax[1].set(xlabel="Grado", ylabel="MSE"); ax[1].legend()
-    st.pyplot(fig); plt.close(fig)
-    st.caption("El error de entrenamiento nunca sube al añadir complejidad; el de validación cruzada deja de mejorar después del grado 2.")
+    c = st.columns([3, 1])
+    fig, ax = plt.subplots(figsize=(6.5, 3.4))
+    ax.scatter(d.HouseAge, d.LogPrice, s=6, alpha=.25, color="gray")
+    ax.plot(u * 10, curva(1), color="#9fb0bb", lw=1.5, ls="--", label="recta")
+    ax.plot(u * 10, curva(g), color=MAGENTA, lw=2.8, label=f"grado {g}")
+    ax.set(xlabel="Antigüedad (años)", ylabel="log(precio)", ylim=(10.3, 13.4)); ax.legend(fontsize=8)
+    with c[0]:
+        mostrar_fig(fig)
+    c[1].metric("R²", f"{1 - cv.loc[g, 'train'] / np.var(y):.3f}")
+    c[1].caption("El salto está entre grado 1 y 2; después la curva casi no cambia.")
+
+
+def w_cv():
+    cv = curva_cv_polinomio()
+    g = st.slider("Grado del polinomio", 1, 8, 2, key="cv_g")
+    fig, ax = plt.subplots(figsize=(6, 3.3))
+    ax.plot(cv.index, cv["train"], "o-", color=MAGENTA, label="error de entrenamiento")
+    ax.plot(cv.index, cv["cv"], "o-", color=CYAN, label="error de validación cruzada")
+    ax.axvline(g, color=SLATE, ls="--", lw=1)
+    ax.set(xlabel="Grado", ylabel="MSE"); ax.legend(fontsize=8)
+    mostrar_fig(fig)
+    c = st.columns(2)
+    c[0].metric("MSE entrenamiento", f"{cv.loc[g, 'train']:.4f}")
+    c[1].metric("MSE validación cruzada", f"{cv.loc[g, 'cv']:.4f}")
 
 
 def w_subconjunto():
-    sel = leer_tabla("c070_0.csv")
-    st.subheader("🔧 Mejor modelo de cada tamaño (de 262,143 posibles)")
-    n = st.slider("Número de variables en el modelo", 1, 18, 11, key="sub_n")
+    sel = tabla(70, 0)
+    n = st.slider("Variables en el modelo", 1, 18, 11, key="sub_n")
     ahora = set(sel.columns[sel.loc[n].eq("*")])
     antes = set(sel.columns[sel.loc[n - 1].eq("*")]) if n > 1 else set()
+    elegido = {15: "R² ajustado y CV (mínimo)", 13: "Cp de Mallows", 11: "BIC", 8: "CV con regla 1-SE"}.get(n)
+    if elegido:
+        st.success(f"Tamaño elegido por: **{elegido}**")
+    st.markdown("**Entra:** " + (", ".join(sorted(ahora - antes)) or "—") + "  \n**Sale:** " + (", ".join(sorted(antes - ahora)) or "—"))
+    st.markdown("**Incluidas:** " + ", ".join(v for v in sel.columns if v in ahora))
+
+
+def w_barrio():
+    d, m = datos(), m_barrio()
+    barrios = sorted(d.Neighborhood.unique())
+    a = st.selectbox("Barrio A", barrios, index=barrios.index("NAmes"), key="nb_a")
+    b = st.selectbox("Barrio B", barrios, index=barrios.index("NridgHt") if "NridgHt" in barrios else 0, key="nb_b")
+    area = st.slider("Superficie (pies²)", 600, 3500, 1500, step=50, key="nb_area")
+    p = lambda n: float(np.exp(m.predict(pd.DataFrame({"GLA100": [area / 100], "Neighborhood": [n]}))[0]))
+    pa, pb = p(a), p(b)
     c = st.columns(3)
-    c[0].metric("Variables", n)
-    c[1].metric("Entran respecto a n−1", ", ".join(sorted(ahora - antes)) or "—")
-    c[2].metric("Salen respecto a n−1", ", ".join(sorted(antes - ahora)) or "—")
-    st.write("**Variables incluidas:** " + ", ".join(v for v in sel.columns if v in ahora))
-    crit = {15: "R² ajustado y CV (mínimo)", 13: "Cp", 11: "BIC", 8: "CV con regla 1-SE"}
-    if n in crit:
-        st.success(f"Tamaño elegido por: **{crit[n]}**")
+    c[0].metric(a, usd(pa)); c[1].metric(b, usd(pb)); c[2].metric("B vs A", f"{(pb / pa - 1) * 100:+.0f} %")
 
 
 def w_regularizacion():
     p = particion()
     nombres = p["nombres"]
     al_l, co_l, al_r, co_r = trayectorias()
-    st.subheader("🔧 Ridge y Lasso: mueve la penalización α")
     met = st.radio("Método", ["Lasso", "Ridge"], horizontal=True, key="reg_met")
     cfg = {"Lasso": dict(rango=(-4.0, 0.0), cv=np.log10(0.00391), uno=np.log10(0.00903)),
            "Ridge": dict(rango=(-2.0, 5.0), cv=np.log10(52.7), uno=None)}[met]
     k = f"reg_{met}"
     st.session_state.setdefault(k, float(cfg["cv"]))
     c = st.columns([1, 1, 3])
-    c[0].button("α elegido por CV (mínimo)", on_click=lambda: st.session_state.update({k: float(cfg["cv"])}), key=f"b1_{met}")
+    c[0].button("α del CV", on_click=lambda: st.session_state.update({k: float(cfg["cv"])}), key=f"b1_{met}")
     if cfg["uno"] is not None:
-        c[1].button("α regla 1-SE", on_click=lambda: st.session_state.update({k: float(cfg["uno"])}), key=f"b2_{met}")
-    la = c[2].slider("log10(α)", cfg["rango"][0], cfg["rango"][1], step=0.01, key=k)
+        c[1].button("α 1-SE", on_click=lambda: st.session_state.update({k: float(cfg["uno"])}), key=f"b2_{met}")
+    la = c[2].slider("log10(α): más a la derecha = más penalización", cfg["rango"][0], cfg["rango"][1], step=0.01, key=k)
     a = 10 ** la
     mod = (Lasso(alpha=a, max_iter=50000) if met == "Lasso" else Ridge(alpha=a)).fit(p["Z_tr"], p["y_tr"])
     rm = lambda Z, y: float(np.sqrt(np.mean((y - mod.predict(Z)) ** 2)))
     coef = pd.Series(mod.coef_, index=nombres)
-    nz = int((coef.abs() > 1e-10).sum())
-    c = st.columns(4)
-    c[0].metric("α", f"{a:.4g}")
-    c[1].metric("Variables ≠ 0 (de 157)", nz)
-    c[2].metric("RMSE entrenamiento", f"{rm(p['Z_tr'], p['y_tr']):.4f}")
-    c[3].metric("RMSE prueba", f"{rm(p['Z_te'], p['y_te']):.4f}")
+    m_ = st.columns(3)
+    m_[0].metric("Variables ≠ 0 (de 157)", int((coef.abs() > 1e-10).sum()))
+    m_[1].metric("RMSE entrenamiento", f"{rm(p['Z_tr'], p['y_tr']):.3f}")
+    m_[2].metric("RMSE prueba", f"{rm(p['Z_te'], p['y_te']):.3f}")
     al, co = (al_l, co_l) if met == "Lasso" else (al_r, co_r)
-    top = pd.Series(np.abs(co_l if met == "Lasso" else co_r)[:, np.argmin(np.abs(np.log10(al) - cfg["cv"]))], index=nombres).nlargest(6).index
-    fig, ax = plt.subplots(1, 2, figsize=(13, 4.8), gridspec_kw={"width_ratios": [1.2, 1]})
+    top = pd.Series(np.abs(co)[:, np.argmin(np.abs(np.log10(al) - cfg["cv"]))], index=nombres).nlargest(6).index
+    fig, ax = plt.subplots(1, 2, figsize=(10.5, 3.7), gridspec_kw={"width_ratios": [1.15, 1]})
     for j, v in enumerate(nombres):
         dest = v in top
-        ax[0].plot(np.log10(al), co[j], lw=1.8 if dest else .5, alpha=1 if dest else .45, color=None if dest else "gray", label=v if dest else None)
-    ax[0].axvline(la, color="r", ls="--"); ax[0].axhline(0, c="k", lw=.6)
-    ax[0].set(xlabel="log10(α)", ylabel="Coeficiente estandarizado", title=f"Trayectoria — {met}"); ax[0].legend(fontsize=7, ncol=2)
-    t = coef.reindex(coef.abs().nlargest(15).index)[::-1]
-    ax[1].barh(t.index, t.values, color=np.where(t.values > 0, "#4C72B0", "#C44E52"))
-    ax[1].set(xlabel="Coeficiente estandarizado", title="15 coeficientes más grandes con este α"); ax[1].tick_params(axis="y", labelsize=8)
-    plt.tight_layout(); st.pyplot(fig); plt.close(fig)
-    st.caption("El RMSE de prueba se muestra solo para ilustrar: en el notebook α se elige con validación cruzada dentro del entrenamiento, nunca con la prueba. "
-               "Valores del notebook: Lasso α = 0.00391 (mín.) y 0.00903 (1-SE); Ridge α = 52.7.")
+        ax[0].plot(np.log10(al), co[j], lw=1.8 if dest else .5, alpha=1 if dest else .4, color=None if dest else "gray", label=v if dest else None)
+    ax[0].axvline(la, color=MAGENTA, ls="--"); ax[0].axhline(0, c="k", lw=.6)
+    ax[0].set(xlabel="log10(α)", ylabel="Coeficiente estandarizado", title="Trayectoria de los coeficientes"); ax[0].legend(fontsize=6.5, ncol=2)
+    t = coef.reindex(coef.abs().nlargest(10).index)[::-1]
+    ax[1].barh(t.index, t.values, color=np.where(t.values > 0, CYAN, MAGENTA))
+    ax[1].set(xlabel="Coeficiente", title="10 más grandes con este α"); ax[1].tick_params(axis="y", labelsize=7.5)
+    plt.tight_layout(); mostrar_fig(fig)
+    st.caption("En el notebook α se elige con CV dentro del entrenamiento; aquí el RMSE de prueba solo ilustra el efecto.")
 
 
 def w_bootstrap():
     d = datos()
-    st.subheader("🔧 Bootstrap en vivo: ¿cuánto variaría este coeficiente con otra muestra?")
     st.session_state.setdefault("boot_seed", 1)
     c = st.columns([2, 2, 1])
-    var = c[0].selectbox("Coeficiente (variables estandarizadas, modelo curado)", CURATED, index=CURATED.index("OpenPorchSF"), key="boot_var")
-    B = c[1].select_slider("Número de remuestreos B", [50, 100, 200, 500, 1000, 2000, 3000], value=2000, key="boot_B")
+    var = c[0].selectbox("Coeficiente", CURATED, index=CURATED.index("OpenPorchSF"), key="boot_var")
+    B = c[1].select_slider("Remuestreos B", [50, 100, 200, 500, 1000, 2000, 3000], value=2000, key="boot_B")
     c[2].write(""); c[2].write("")
     c[2].button("🎲 Remuestrear", on_click=lambda: st.session_state.update(boot_seed=st.session_state.boot_seed + 1))
     out, pcl, secl, icl = bootstrap_coef(B, st.session_state.boot_seed)
     j = CURATED.index(var) + 1
     ic_b = np.percentile(out[:, j], [2.5, 97.5])
-    fig, ax = plt.subplots(figsize=(9, 3.8))
-    ax.hist(out[:, j], bins=40, color="#4C72B0", alpha=.75, edgecolor="white")
-    ax.axvline(pcl[j], color="k", lw=1.5, label="estimación MCO")
-    for v_, col, lab in [(ic_b, "r", "IC bootstrap (percentiles)"), (icl[j], "g", "IC clásico")]:
-        ax.axvline(v_[0], color=col, ls="--", label=lab); ax.axvline(v_[1], color=col, ls="--")
-    ax.set(xlabel=f"Coeficiente de {var} (efecto de +1 desv. est. sobre log(precio))", ylabel="Frecuencia"); ax.legend(fontsize=8)
-    st.pyplot(fig); plt.close(fig)
-    c = st.columns(4)
-    c[0].metric("EE clásico", f"{secl[j]:.4f}")
-    c[1].metric("EE bootstrap", f"{out[:, j].std(ddof=1):.4f}")
-    c[2].metric("Cociente boot / clásico", f"{out[:, j].std(ddof=1) / secl[j]:.2f}")
+    fig, ax = plt.subplots(figsize=(7.5, 3.3))
+    ax.hist(out[:, j], bins=40, color=AZUL, alpha=.85, edgecolor="white")
+    ax.axvline(pcl[j], color="k", lw=1.4, label="estimación MCO")
+    for v_, col, lab in [(ic_b, MAGENTA, "IC bootstrap"), (icl[j], CYAN, "IC clásico")]:
+        ax.axvline(v_[0], color=col, ls="--", lw=2, label=lab); ax.axvline(v_[1], color=col, ls="--", lw=2)
+    ax.set(xlabel=f"Coeficiente de {var} (por desviación estándar)", ylabel="Frecuencia"); ax.legend(fontsize=8)
+    mostrar_fig(fig)
+    m = st.columns(3)
+    m[0].metric("EE clásico", f"{secl[j]:.4f}")
+    m[1].metric("EE bootstrap", f"{out[:, j].std(ddof=1):.4f}", f"{out[:, j].std(ddof=1) / secl[j]:.2f}× el clásico", delta_color="off")
     r = np.random.default_rng(st.session_state.boot_seed).integers(0, len(d), len(d))
-    c[3].metric("Casas distintas en 1 remuestreo", f"{len(np.unique(r)) / len(d):.1%}", help="Con reemplazo, una muestra bootstrap contiene en promedio ≈ 63.2 % de las casas originales (1 − 1/e).")
-    st.caption("Idea: remuestrear las 1,458 casas **con reemplazo**, reajustar el modelo y repetir B veces. La dispersión de los coeficientes obtenidos aproxima la incertidumbre sin suponer normalidad ni varianza constante.")
-
-
-def w_comparacion():
-    t = leer_tabla("c110_1.csv").reset_index().rename(columns={"index": "modelo"})
-    t.columns = ["modelo", "RMSE", "inf", "sup", "delta", "dinf", "dsup", "distinto"]
-    st.subheader("🔧 Error de prueba con intervalo bootstrap")
-    refs = st.toggle("Incluir referencias (regresión simple e intercepto)", value=False, key="cmp_refs")
-    if not refs:
-        t = t[~t.modelo.str.contains("Solo intercepto|Regresión simple")]
-    elegidos = st.multiselect("Modelos", list(t.modelo), default=list(t.modelo), key="cmp_mod")
-    t = t[t.modelo.isin(elegidos)]
-    t["color"] = np.where(t.distinto.str.contains("mejor"), "Mejor modelo", np.where(t.distinto == "no", "No distinguible del mejor", "Peor que el mejor"))
-    base = alt.Chart(t).encode(y=alt.Y("modelo:N", sort=None, title=None))
-    rango = base.mark_rule(strokeWidth=2).encode(x=alt.X("inf:Q", title="RMSE de prueba (log)  ·  IC 95 % bootstrap", scale=alt.Scale(zero=False)), x2="sup:Q")
-    punto = base.mark_point(filled=True, size=90).encode(
-        x="RMSE:Q", color=alt.Color("color:N", title=None, scale=alt.Scale(domain=["Mejor modelo", "No distinguible del mejor", "Peor que el mejor"],
-                                                                         range=["#2E8B57", "#E6A817", "#C44E52"])),
-        tooltip=["modelo", alt.Tooltip("RMSE:Q", format=".4f"), alt.Tooltip("delta:Q", title="Δ vs mejor", format=".4f"), "distinto"])
-    st.altair_chart(rango + punto, width="stretch")
-    st.caption("Verde: el mejor. Amarillo: el IC de la diferencia pareada incluye 0 (no hay evidencia de que sea peor). Rojo: sí es peor.")
+    m[2].metric("Casas distintas en 1 remuestreo", f"{len(np.unique(r)) / len(d):.0%}", help="Con reemplazo entra en promedio ≈ 63.2 % de las casas.")
 
 
 # ============================================================================ páginas
-def pag_inicio():
-    st.title("🏠 ¿Qué determina el precio de una vivienda?")
-    st.markdown("##### Modelos lineales, no lineales, selección de variables, regularización, PCA y *bootstrap* · Ames, Iowa (2006–2010)")
-    st.caption("Proyecto final · Estadística Avanzada · Presentación interactiva de los resultados del notebook")
-    metricas([("Casas analizadas", "1,458", "−2 atípicas"), ("Variables", "18 curadas · 157 completas"),
-              ("Mejor modelo", "Lasso (mínimo)"), ("Error típico de prueba", "12.6 % del precio"), ("R² de prueba", "0.908")])
-    st.divider()
-    c = st.columns([3, 2])
-    with c[0]:
-        st.subheader("Resultado central: error de predicción de cada modelo")
-        t = leer_tabla("c108_1.csv")["error aprox. (%)"].rename("error (%)").reset_index().rename(columns={"index": "modelo"})
-        graf = alt.Chart(t).mark_bar().encode(
-            y=alt.Y("modelo:N", sort=None, title=None), x=alt.X("error (%):Q", title="Error típico de predicción (% del precio, partición de prueba)"),
-            color=alt.condition(alt.datum.modelo == "Lasso (mínimo)", alt.value("#2E8B57"), alt.value("#4C72B0")),
-            tooltip=["modelo", alt.Tooltip("error (%):Q", format=".1f")])
-        st.altair_chart(graf, width="stretch")
-    with c[1]:
-        st.subheader("Hipótesis")
-        st.markdown("- **H1** Superficie y calidad dominan el precio\n- **H2** Hay efectos **no lineales** (antigüedad)\n"
-                    "- **H3** Hay **interacciones** (antigüedad × aire central)\n- **H4** La colinealidad perjudica a MCO y favorece a la regularización\n"
-                    "- **H5** Solo parte de lo que elige Lasso es **estable**")
-        st.info("Usa el menú de la izquierda para recorrer las secciones del notebook. Las secciones con 🔧 tienen widgets en vivo.")
-
-
-def pag_planteamiento():
-    encabezado("0 · Planteamiento del proyecto", "Pregunta, objetivo, hipótesis y protocolo de validación")
-    st.info("**Pregunta:** ¿Qué características de una vivienda determinan su **precio de venta** en Ames (Iowa) y qué tan bien puede *predecirse* con los modelos estadísticos de la materia?")
+def pag_problema():
+    barra("¿Qué determina el precio de una vivienda?", "Ames, Iowa · 2006–2010")
+    kpis([("1,458", "casas analizadas"), ("157", "variables explicativas"), ("$163,000", "precio mediano")])
     c = st.columns(2)
-    c[0].markdown("**Objetivo general**\n\nConstruir, comparar y validar modelos para **explicar y predecir** `log(SalePrice)`, aplicando de forma integrada las técnicas de la materia y **cuantificando la incertidumbre**.")
-    c[1].markdown("**Protocolo común**\n\n- Respuesta: `log(precio)` → error 0.10 ≈ 10 % del precio\n- Inferencia (secc. 3–7): toda la muestra depurada\n- Predicción (secc. 8–13): partición fija **50 % / 50 %**; hiperparámetros solo con CV de 10 pliegues en el entrenamiento")
-    st.subheader("Hipótesis de trabajo")
-    h = st.columns(5)
-    for col, (k, txt) in zip(h, [("H1", "Superficie y calidad dominan el precio"), ("H2", "Efectos no lineales (p. ej. antigüedad)"),
-                                 ("H3", "Interacción: antigüedad × aire central"), ("H4", "Colinealidad → Ridge, Lasso y PCR ayudan"),
-                                 ("H5", "Solo parte de las variables de Lasso es estable")]):
-        with col.container(border=True):
-            st.markdown(f"**{k}**\n\n{txt}")
-    with st.expander("Objetivos específicos y mapa de secciones"):
-        st.markdown("### 0.4" + leer_md(1).split("### 0.4")[1].split("### 0.5")[0])
-    nota(1, titulo="📓 Planteamiento completo (texto del notebook)")
+    with c[0]:
+        with card("Planteamiento"):
+            st.markdown("**¿Qué características determinan el precio de venta y qué tan bien puede predecirse?**")
+            st.markdown("Comparamos modelos de la materia para **explicar y predecir** `log(precio)` y medir la incertidumbre de cada resultado.")
+            st.markdown('<span class="chip">Entrenamiento 50 %</span><span class="chip">Prueba 50 %</span><span class="chip">CV de 10 pliegues</span>', unsafe_allow_html=True)
+    with c[1]:
+        with card("Hipótesis"):
+            for k, t in [("H1", "Superficie y calidad dominan el precio"), ("H2", "Hay efectos no lineales (antigüedad)"),
+                         ("H3", "Interacción: antigüedad × aire central"), ("H4", "La colinealidad favorece a Ridge, Lasso y PCR"),
+                         ("H5", "Solo parte de lo que elige Lasso es estable")]:
+                st.markdown(f'<div class="hyp"><span class="chip">{k}</span>{t}</div>', unsafe_allow_html=True)
+    d = datos()
+    c = st.columns(3)
+    with c[0]:
+        with card("El precio es asimétrico → log"):
+            fig, ax = plt.subplots(1, 2, figsize=(6, 3.3))
+            ax[0].hist(d.SalePrice / 1000, bins=35, color=MAGENTA, edgecolor="white"); ax[0].set(title=f"Precio (asimetría {d.SalePrice.skew():.2f})", xlabel="miles de USD")
+            ax[1].hist(d.LogPrice, bins=35, color=CYAN, edgecolor="white"); ax[1].set(title=f"log(precio) ({d.LogPrice.skew():.2f})", xlabel="log(USD)")
+            ax[0].set_yticks([]); ax[1].set_yticks([]); plt.tight_layout(); mostrar_fig(fig)
+    with c[1]:
+        with card("Lo que más se asocia con el precio"):
+            r = d[CURATED].corrwith(d.LogPrice)
+            r = r.reindex(r.abs().nlargest(8).index)[::-1]
+            fig, ax = plt.subplots(figsize=(6, 3.3))
+            ax.barh(r.index, r.values, color=np.where(r.values > 0, CYAN, MAGENTA)); ax.set(xlabel="Correlación con log(precio)")
+            plt.tight_layout(); mostrar_fig(fig)
+    with c[2]:
+        with card("Limpieza: 2 casas atípicas fuera"):
+            img(11, 0)
+    with card("Cómo lo resolvimos"):
+        pasos = ["Regresión simple y múltiple", "No linealidad, splines, interacción", "Validación cruzada y selección", "Ridge y Lasso", "PCA y PCR", "Bootstrap", "Comparación final"]
+        st.markdown('<div class="ruta">' + '<span class="sep">➜</span>'.join(f'<span class="paso"><b>{i + 1}</b>{p}</span>' for i, p in enumerate(pasos)) + '</div>', unsafe_allow_html=True)
+    decision("Precio muy asimétrico, 79 variables y muchas se parecen entre sí.", "Modelar log(precio), quitar 2 atípicas y comparar modelos con un protocolo común.")
 
 
-def pag_datos():
-    encabezado("2 · Datos, limpieza y análisis exploratorio", "De 1,460 filas a 1,458 casas depuradas, dos bloques de variables y primeras pistas")
-    metricas([("Filas originales", "1,460"), ("Casas depuradas", "1,458"), ("Explicativas depuradas", "62"), ("Bloque curado", "18"), ("Bloque completo", "157 columnas")])
-    t = st.tabs(["Fuente y faltantes", "Limpieza", "Exploratorio", "Colinealidad"])
-    with t[0]:
-        st.markdown(leer_md(4))
-        mostrar(5, expander_texto=False)
-    with t[1]:
-        st.markdown(leer_md(6)); mostrar(7, expander_texto=False); st.markdown(leer_md(8)); mostrar(9, expander_texto=False)
-    with t[2]:
-        c = st.columns(2)
-        with c[0]:
-            st.markdown("**Atípicos: casas > 4,000 pies²**"); mostrar(11)
-        with c[1]:
-            st.markdown("**El logaritmo corrige la asimetría**"); mostrar(12, expander_texto=False)
-        st.markdown("**Precio por barrio**"); mostrar(13)
-    with t[3]:
-        mostrar(14, expander_texto=False)
-        st.markdown("**Pares con |r| > 0.7**"); mostrar(15)
-    puntos(["Se eliminan las casas **Id 524 y 1299**: más de 4,000 pies² vendidas en ≈ 160–185 mil USD (ventas «Partial»). Se conservan 692 y 1183, coherentes con su precio.",
-            "El precio tiene asimetría **1.88**; con logaritmo baja a **0.12** → se modela `LogPrice`.",
-            "Mayor correlación con log(precio): `OverallQual` **0.82** y `GrLivArea` **0.73** → primer indicio de H1.",
-            "Hay 6 pares de variables con |r| > 0.7 (cochera, superficies, calificaciones): anticipa la colinealidad de H4."])
+def pag_regresion():
+    barra("Regresión simple y múltiple", "Punto de partida y primeras señales")
+    kpis([("0.526", "R² · solo superficie"), ("0.764", "R² · + calidad general"), ("0.900", "R² · 18 variables")])
+    c = st.columns([1.25, 1])
+    with c[0]:
+        with card("Predice el precio"):
+            t = st.tabs(["Simple: IC vs. IP", "Múltiple: calculadora"])
+            with t[0]:
+                w_simple()
+            with t[1]:
+                w_calculadora()
+    with c[1]:
+        with card("¿Qué pesa más? (+1 desviación estándar)"):
+            ce = coef_estandarizados().sort_values("coef")
+            sig = ce.p < .05
+            fig, ax = plt.subplots(figsize=(5.2, 5))
+            ax.errorbar(ce.coef, range(len(ce)), xerr=[ce.coef - ce.lo, ce.hi - ce.coef], fmt="none", ecolor="#9fb0bb", capsize=2)
+            ax.scatter(ce.coef, range(len(ce)), c=np.where(sig, CYAN, MAGENTA), s=40, zorder=3)
+            ax.axvline(0, color="k", lw=.8); ax.set_yticks(range(len(ce))); ax.set_yticklabels(ce.index, fontsize=8)
+            ax.set(xlabel="Efecto sobre log(precio), IC 95 %"); plt.tight_layout(); mostrar_fig(fig)
+            st.caption("Magenta = no significativa al 5 %: FullBath, TotRmsAbvGrd, OpenPorchSF.")
+    c = st.columns([1, 1])
+    with c[0]:
+        with card("Colinealidad: factor de inflación de la varianza"):
+            v = vifs()
+            fig, ax = plt.subplots(figsize=(6, 3.2))
+            ax.barh(v.index, v.values, color=np.where(v.values > 5, MAGENTA, CYAN)); ax.axvline(5, color=SLATE, ls="--", lw=1)
+            ax.set(xlabel="VIF (regla práctica: > 5 preocupa)"); ax.tick_params(axis="y", labelsize=7.5); plt.tight_layout(); mostrar_fig(fig)
+    with c[1]:
+        with card("Los modelos, lado a lado"):
+            t = tabla(27, 1)[["k (predictores)", "R²", "R² ajust.", "RSE"]]
+            st.dataframe(t.style.format({"k (predictores)": "{:.0f}", "R²": "{:.3f}", "R² ajust.": "{:.3f}", "RSE": "{:.3f}"}), width="stretch")
+            st.caption("RSE en escala log: 0.127 ≈ 13 % de error típico dentro de la muestra.")
+    decision("R² de 0.53 a 0.90, pero 3 variables sin aporte y VIF > 5 en cochera y superficie.", "No basta agregar variables: hay que elegir cuántas y cómo → selección y regularización.")
 
 
-def pag_simple():
-    encabezado("3 · Regresión lineal simple", "log(precio) = β₀ + β₁·GLA100 + ε  ·  GLA100 = superficie habitable en cientos de pies²")
-    metricas([("β̂₁", "0.0571"), ("Efecto de +100 pies²", "+5.9 % en el precio"), ("R²", "0.526"), ("r de Pearson", "0.725")])
-    t = st.tabs(["Ajuste e intervalos", "Recta y bandas", "Diagnóstico", "Salida completa"])
-    with t[0]:
-        mostrar(19, expander_texto=False)
-        w_regresion_simple()
-    with t[1]:
-        mostrar(21)
-    with t[2]:
-        mostrar(23)
-    with t[3]:
-        mostrar(18, expander_texto=False)
-    puntos(["Con un solo predictor **R² = r²**: 0.7252² = 0.5259.",
-            "+100 pies² de superficie se asocia con **+5.9 %** en el precio (e^0.0571 − 1).",
-            "El **intervalo de predicción** es mucho más ancho que el de confianza porque incluye el ruido de una casa individual.",
-            "Al deshacer el logaritmo, lo que se predice es una **mediana**, no una media."])
-    nota(17, 20, 22)
+def pag_forma():
+    barra("Más allá de la recta", "No linealidad, splines, interacción y barrio")
+    kpis([("0.345 → 0.406", "R² de la antigüedad con grado 2"), ("+0.016", "R² que gana la interacción"), ("0.53 → 0.75", "R² al añadir el barrio")])
+    with card("Cuatro preguntas, cuatro respuestas"):
+        t = st.tabs(["¿La antigüedad es curva?", "¿Más flexibilidad (splines)?", "¿Interacción con el aire?", "¿Importa el barrio?"])
+        with t[0]:
+            w_curva()
+        with t[1]:
+            c = st.columns([1.3, 1])
+            with c[0]:
+                img(55, 1)
+            with c[1]:
+                r = tabla(64, 0)["RMSE CV (media)"].sort_values(ascending=False)
+                fig, ax = plt.subplots(figsize=(5, 3.4))
+                ax.scatter(r.values, range(len(r)), color=CYAN, s=70, zorder=3); ax.set_yticks(range(len(r))); ax.set_yticklabels(r.index, fontsize=8)
+                ax.set(xlabel="RMSE de validación cruzada", xlim=(.30, .33)); plt.tight_layout(); mostrar_fig(fig)
+        with t[2]:
+            c = st.columns([1.5, 1])
+            with c[0]:
+                img(41, 0)
+            with c[1]:
+                st.metric("Prueba F de la interacción", "36.5", "p < 0.001", delta_color="off")
+                st.metric("R² sin → con interacción", "0.364 → 0.380")
+                st.metric("Casas sin aire central", "95 de 1,458")
+        with t[3]:
+            c = st.columns([1, 1.2])
+            with c[0]:
+                w_barrio()
+            with c[1]:
+                img(43, 1)
+    decision("Solo la antigüedad es curva (grado 2); los splines no mejoran; la interacción es significativa pero casi irrelevante; el barrio sí aporta mucho.",
+             "Conservar el término cuadrático en la antigüedad y tratar la interacción como un caso de significancia ≠ relevancia práctica.")
 
 
-def pag_multiple():
-    encabezado("4 · Regresión lineal múltiple", "18 variables curadas · coeficientes leídos como cambios porcentuales")
-    metricas([("R² simple", "0.526"), ("R² + OverallQual", "0.764"), ("R² con 18 variables", "0.900"), ("RSE", "0.127"), ("Significativas al 5 %", "15 de 18")])
-    t = st.tabs(["Comparación", "Efectos (%)", "Calculadora 🔧", "Matricial", "Simulación", "VIF", "Diagnóstico", "Coeficientes"])
-    with t[0]:
-        mostrar(27, tipos=["tabla"])
-    with t[1]:
-        st.markdown("Efecto porcentual sobre el precio de **+1 unidad** de cada variable, manteniendo las demás constantes.")
-        mostrar(28, tipos=["tabla"])
-    with t[2]:
-        w_calculadora()
-    with t[3]:
-        st.markdown(leer_md(29)); mostrar(30, expander_texto=False)
-    with t[4]:
-        st.markdown(leer_md(31)); mostrar(32)
-    with t[5]:
-        st.markdown(leer_md(33)); mostrar(34)
-    with t[6]:
-        mostrar(35)
-    with t[7]:
-        mostrar(26)
-    puntos(["No significativas al 5 %: `FullBath` (p = 0.401), `TotRmsAbvGrd` (0.144) y `OpenPorchSF` (0.446).",
-            "+1 punto de `OverallQual` ≈ **+6.5 %**; +1 año de antigüedad ≈ **−0.29 %**; aire central ≈ **+7.2 %**.",
-            "VIF > 5 en `GarageCars` (5.5), `GrLivArea` (5.3) y `GarageArea` (5.2): colinealidad que infla errores estándar.",
-            "Los coeficientes y errores estándar calculados «a mano» con (XᵀX)⁻¹ coinciden exactamente con `statsmodels`."])
-    nota(25)
-
-
-def pag_cualitativas():
-    encabezado("5 · Variables cualitativas e interacciones", "Aire central, barrio y el caso antigüedad × aire acondicionado (H3)")
-    metricas([("Interacción HouseAge × CentralAir", "p < 0.001"), ("R² sin → con interacción", "0.364 → 0.380"), ("R² sin barrio → con barrio", "0.526 → 0.750")])
-    t = st.tabs(["¿Qué interacciones hay?", "Antigüedad × aire", "Barrio", "Compara barrios 🔧"])
-    with t[0]:
-        mostrar(38)
-    with t[1]:
-        c = st.columns(2)
-        with c[0]:
-            st.markdown("**Prueba F de modelos anidados**"); mostrar(40, tipos=["tabla"])
-        with c[1]:
-            mostrar(40, tipos=["texto"])
-        mostrar(41)
-    with t[2]:
-        mostrar(43, tipos=["texto"], expander_texto=False); mostrar(43, tipos=["imagen"])
-    with t[3]:
-        w_barrio()
-    puntos(["La interacción antigüedad × aire central es **muy significativa** (F = 36.5), pero el R² sube solo de 0.364 a 0.380: **significancia ≠ relevancia práctica**.",
-            "Sin aire central la pendiente de la antigüedad no es distinta de 0 (+0.0021, p = 0.171); con aire central es ≈ −0.0074 log-puntos por año.",
-            "Solo hay **95** casas sin aire central frente a 1,363 con aire: conviene recordarlo al interpretar.",
-            "Añadir el barrio sube el R² de **0.526 a 0.750** (F = 68.0 con 19 gl): la ubicación importa mucho a igual superficie."])
-    nota(37, 42)
-
-
-def pag_nolineal():
-    encabezado("6 · No linealidad: transformaciones y polinomios", "¿Qué variables muestran curvatura? Se desarrolla la antigüedad (H2)")
-    metricas([("R² lineal", "0.345"), ("R² grado 2", "0.406"), ("p del término cúbico", "0.67"), ("Grado elegido por F", "2")])
-    t = st.tabs(["Curvatura por variable", "Grados 1 a 5", "Ajustes", "Diagnóstico grado 2", "Grado en vivo 🔧"])
-    with t[0]:
-        mostrar(46)
-    with t[1]:
-        mostrar(48, tipos=["tabla"]); mostrar(48, tipos=["texto"], titulo_texto="Ver R², AIC, BIC y nº de condición")
-    with t[2]:
-        mostrar(49)
-    with t[3]:
-        mostrar(50)
-    with t[4]:
-        w_polinomio()
-    puntos(["Para la antigüedad, el polinomio de **grado 2** mejora el R² de 0.345 a 0.406 (p < 0.0001); el cúbico ya no aporta (p = 0.67). AIC y BIC también se minimizan en el grado 2.",
-            "Otras variables tienen p pequeño pero **ganan casi nada**: `GrLivArea` pasa de R² 0.526 a 0.540. De nuevo, significancia vs. relevancia.",
-            "Con potencias crudas el número de condición explota (7.7 → 300,088 en grado 5): por eso en validación cruzada se usa una base ortogonal (Chebyshev)."])
-    nota(45, 47)
-
-
-def pag_splines():
-    encabezado("7 · Splines", "Flexibilidad controlada: nodos, splines de regresión y spline de suavizado")
-    t = st.tabs(["Ilustración con K nodos", "Splines sobre la antigüedad", "Spline de suavizado"])
-    with t[0]:
-        mostrar(53)
-    with t[1]:
-        mostrar(55, tipos=["imagen"]); mostrar(55, tipos=["texto"], titulo_texto="Ver R², AIC y BIC")
-    with t[2]:
-        mostrar(57)
-    puntos(["Más nodos → curva más flexible (sobreajuste); pocos nodos → subajuste.",
-            "B-spline (df = 6): R² 0.414; spline natural (df = 5): 0.407; polinomio grado 2: 0.406. **Casi no hay ganancia** sobre el cuadrático.",
-            "El spline natural impone linealidad fuera de los nodos extremos: más estable en las edades extremas (pocas casas muy antiguas).",
-            "En el spline de suavizado, λ controla la rugosidad; aquí se compara el elegido por GCV con λ = 0.001 y λ = 0.1."])
-    nota(52, 54, 56)
-
-
-def pag_cv():
-    encabezado("8 · Validación cruzada", "El error de entrenamiento siempre mejora; la CV estima el error sobre datos no vistos")
-    metricas([("LOOCV = fuerza bruta", "0.095324", "grado 2"), ("MSE CV grado 1", "0.105"), ("MSE CV grado 2", "0.095"), ("Partición", "729 / 729")])
-    t = st.tabs(["LOOCV vs 10-fold", "Familias de modelos", "Fórmula cerrada", "Protocolo 9–13"])
-    with t[0]:
-        mostrar(62)
-    with t[1]:
-        st.markdown("**RMSE de validación cruzada repetida (10 pliegues × 5 repeticiones)**"); mostrar(64)
-    with t[2]:
-        mostrar(60, expander_texto=False); st.latex(r"\mathrm{CV}_{(n)}=\frac1n\sum_i\left(\frac{y_i-\hat y_i}{1-h_{ii}}\right)^2")
-    with t[3]:
-        st.markdown(leer_md(65)); mostrar(66, expander_texto=False)
-    puntos(["LOOCV y 10-fold **coinciden**: el mínimo está en el grado 2 (≈ 0.095); el grado 1 queda en 0.105.",
-            "La fórmula cerrada con la diagonal del *hat* da exactamente lo mismo que reajustar 1,458 veces.",
-            "Con una sola variable, spline y polinomio grado 2 predicen igual (RMSE CV ≈ 0.308–0.309) y mejor que el lineal (0.324).",
-            "Desde aquí todo se evalúa con una partición fija 50/50: la prueba solo se toca en la comparación final."])
-    nota(59, 61, 63)
-
-
-def pag_subconjuntos():
-    encabezado("9 · Selección de subconjuntos de variables", "Búsqueda exhaustiva sobre las 18 curadas (2¹⁸ − 1 = 262,143 modelos), forward, backward y CV")
-    metricas([("Modelos evaluados", "262,143", "en 0.53 s"), ("Óptimo R² aj.", "15"), ("Óptimo Cp", "13"), ("Óptimo BIC", "11"), ("CV mín. / 1-SE", "15 / 8")])
-    t = st.tabs(["Explorador 🔧", "Criterios", "Forward y backward", "Validación cruzada", "Modelo final (BIC)"])
-    with t[0]:
-        w_subconjunto()
-    with t[1]:
-        mostrar(69); mostrar(70)
-    with t[2]:
-        mostrar(72, expander_texto=False)
-    with t[3]:
-        mostrar(74)
-    with t[4]:
-        mostrar(75, expander_texto=False)
-    puntos(["Los criterios no coinciden: **R² ajustado 15, Cp 13, BIC 11**. El BIC penaliza más la complejidad → modelo más parsimonioso.",
-            "Con CV, el mínimo está en 15 variables y la regla **1-SE** elige solo **8**.",
-            "Forward queda hasta **10.6 %** por encima del RSS óptimo; backward hasta **4.7 %**.",
-            "Advertencia: los valores p del modelo final **no** consideran que las variables se eligieron con los mismos datos (inferencia post-selección)."])
-    nota(68, 71, 73)
+def pag_validacion():
+    barra("Validación cruzada y selección de variables", "Cómo elegir sin engañarnos")
+    kpis([("729 / 729", "entrenamiento / prueba"), ("262,143", "modelos evaluados en 0.5 s"), ("11 · 8", "variables: BIC · CV con 1-SE")])
+    c = st.columns(2)
+    with c[0]:
+        with card("Entrenamiento vs. validación cruzada"):
+            w_cv()
+    with c[1]:
+        with card("Mejor modelo de cada tamaño"):
+            w_subconjunto()
+    c = st.columns([1.5, 1])
+    with c[0]:
+        with card("Cuatro criterios para elegir el tamaño"):
+            img(69, 1)
+    with c[1]:
+        with card("¿Qué tamaño elige cada criterio?"):
+            st.table(pd.DataFrame({"Criterio": ["R² ajustado", "Cp de Mallows", "BIC", "CV (mínimo)", "CV (1-SE)"], "Variables": [15, 13, 11, 15, 8]}).set_index("Criterio"))
+            st.caption("Forward queda hasta +10.6 % en RSS sobre el óptimo; backward, +4.7 %.")
+    decision("El error de entrenamiento siempre baja; la validación cruzada se aplana. Cada criterio elige un tamaño distinto (8 a 15).",
+             "Usar validación cruzada para decidir y la regla 1-SE o el BIC cuando importa la sencillez.")
 
 
 def pag_regularizacion():
-    encabezado("10 · Regularización: Ridge, Lasso, Lasso adaptativo y Garrote no negativo", "157 columnas, estandarizadas · α elegido por CV de 10 pliegues en el entrenamiento")
-    metricas([("RMSE MCO", "0.130"), ("RMSE Ridge", "0.125"), ("RMSE Lasso (mín.)", "0.119"), ("Variables Lasso (mín. / 1-SE)", "64 / 44")])
-    t = st.tabs(["Ridge y Lasso en vivo 🔧", "Soft-thresholding", "Trayectorias", "Elección de α", "Comparación", "Coeficientes", "Simulación"])
-    with t[0]:
-        w_regularizacion()
-    with t[1]:
-        mostrar(78, expander_texto=False); st.markdown(leer_md(83)); mostrar(84, expander_texto=False)
-    with t[2]:
-        mostrar(80)
-    with t[3]:
-        mostrar(82, expander_texto=False)
-    with t[4]:
-        mostrar(86)
-    with t[5]:
-        mostrar(87, expander_texto=False)
-    with t[6]:
-        st.markdown(leer_md(88)); mostrar(89, expander_texto=False); mostrar(90, expander_texto=False)
-    puntos(["Con 157 columnas muy relacionadas, **la regularización ayuda**: RMSE de prueba MCO 0.130 → Ridge 0.125 → Lasso 0.119.",
-            "Lasso anula **93** de 157 coeficientes con la regla del mínimo y **113** con la regla 1-SE; el adaptativo, 102; el garrote, 94.",
-            "Ridge **encoge** sin anular; Lasso encoge y **selecciona**.",
-            "En la simulación (n = 500, p = 100, 20 % activas) el error relativo medio es: MCO 1.271, Ridge 1.165, Lasso 1.111, garrote 1.117, adaptativo 1.116.",
-            "El Lasso «a mano» (descenso por coordenadas) coincide con `scikit-learn`."])
-    nota(77, 79, 81, 85)
+    barra("Regularización: Ridge y Lasso", "157 variables, muchas colineales")
+    kpis([("0.130 → 0.119", "RMSE de prueba · MCO → Lasso"), ("93 de 157", "coeficientes que Lasso lleva a cero"), ("64 · 44", "variables con λ mínimo · regla 1-SE")])
+    c = st.columns([1.6, 1])
+    with c[0]:
+        with card("Mueve la penalización"):
+            w_regularizacion()
+    with c[1]:
+        with card("Error de prueba por método"):
+            r = tabla(86, 0)["RMSE prueba"].drop("Solo intercepto (referencia)").sort_values(ascending=False)
+            fig, ax = plt.subplots(figsize=(5, 3.8))
+            ax.scatter(r.values, range(len(r)), color=np.where(r.index == "Lasso (min)", CYAN, AZUL), s=80, zorder=3)
+            ax.set_yticks(range(len(r))); ax.set_yticklabels(r.index, fontsize=8.5); ax.set(xlabel="RMSE de prueba (log)", xlim=(.115, .135))
+            plt.tight_layout(); mostrar_fig(fig)
+            st.caption("MCO sin penalizar 0.130 · Ridge 0.125 · Lasso 0.119.")
+    decision("Con 157 columnas muy relacionadas, penalizar reduce el error; Lasso además elimina variables.",
+             "Elegir α por validación cruzada y quedarnos con Lasso (λ mínimo) para predecir.")
 
 
 def pag_pca():
-    encabezado("11 · Componentes principales (PCA) y regresión por componentes", "Covarianza vs. correlación, cuántas componentes retener y PCR")
-    metricas([("PC1 con covarianza", "62.4 %"), ("PC1 con correlación", "26.1 %"), ("Kaiser (λ > 1)", "10 comp."), ("80 % de varianza", "15 comp."), ("Corr. PC1 – LogPrice", "0.915")])
-    t = st.tabs(["Covarianza vs correlación", "¿Cuántas componentes?", "Interpretación", "PCR"])
-    with t[0]:
-        mostrar(93, expander_texto=False)
-    with t[1]:
-        mostrar(95, expander_texto=False)
-    with t[2]:
-        mostrar(97)
-    with t[3]:
-        mostrar(99, expander_texto=False)
-    puntos(["Con covarianzas domina la variable de mayor escala (PC1 = 62.4 %); con correlaciones todas pesan igual (PC1 = 26.1 %): conviene **estandarizar**.",
-            "Regla de Kaiser: **10** componentes; para llegar al 80 % de la varianza hacen falta **15**.",
-            "PC1 se relaciona fuertemente con el precio (r = 0.915).",
-            "La CV de la regresión por componentes elige **M = 157**, es decir, equivale a MCO (RMSE 0.1296): PCR **no mejora** aquí."])
-    nota(92, 94, 96, 98)
+    barra("Componentes principales y PCR", "¿Resumir las variables ayuda a predecir?")
+    kpis([("26 %", "de la varianza en PC1"), ("10 · 15", "componentes: Kaiser · 80 % de varianza"), ("M = 157", "PCR elige todas = MCO")])
+    with card("De PCA a regresión por componentes"):
+        t = st.tabs(["¿Cuántas componentes?", "¿Qué significan?", "PCR contra MCO"])
+        with t[0]:
+            c = st.columns([1.3, 1])
+            with c[0]:
+                img(95, 1)
+            with c[1]:
+                st.metric("Con covarianzas, PC1", "62.4 %", help="Domina la variable de mayor escala.")
+                st.metric("Con correlaciones, PC1", "26.1 %")
+                st.metric("Correlación PC1 – log(precio)", "0.915")
+        with t[1]:
+            c = st.columns([1, 1.4])
+            with c[0]:
+                img(97, 0)
+            with c[1]:
+                img(97, 1)
+        with t[2]:
+            c = st.columns([1.4, 1])
+            with c[0]:
+                img(99, 0)
+            with c[1]:
+                st.metric("RMSE de prueba · PCR (M = 157)", "0.1296")
+                st.metric("RMSE de prueba · MCO (157 columnas)", "0.1296")
+    decision("PC1 resume «tamaño y calidad» y se ve el gradiente de precio, pero la CV pide las 157 componentes.",
+             "PCA sirve para entender la estructura; para predecir, PCR no mejora a MCO → Lasso.")
 
 
 def pag_bootstrap():
-    encabezado("12 · Bootstrap: incertidumbre y estabilidad", "Extensión del curso: remuestreo con reemplazo")
-    metricas([("Remuestreos (coeficientes)", "2,000"), ("EE boot/clásico máx.", "1.52", "OpenPorchSF"), ("Estables (≥ 90 %)", "35 de 157"), ("Inestables (< 50 %)", "97 de 157")])
-    t = st.tabs(["Bootstrap en vivo 🔧", "IC de coeficientes", "Estabilidad de Lasso"])
-    with t[0]:
-        w_bootstrap()
-    with t[1]:
-        mostrar(102, tipos=["tabla"]); mostrar(103)
-    with t[2]:
-        mostrar(105, tipos=["texto"], expander_texto=False)
-        c = st.columns([3, 2])
-        with c[0]:
-            mostrar(105, tipos=["imagen"])
-        with c[1]:
-            st.markdown("**Variables más estables**"); mostrar(105, tipos=["tabla"])
-    puntos(["**Idea:** remuestrear las casas con reemplazo, reajustar y repetir; la dispersión de los resultados mide la incertidumbre sin suponer normalidad.",
-            "Los errores estándar bootstrap llegan a **1.5×** los clásicos en `OpenPorchSF` y **1.4×** en `CentralAir`: ahí los supuestos clásicos no se sostienen del todo.",
-            "En la mayoría de coeficientes ambos intervalos casi coinciden.",
-            "Estabilidad de Lasso (200 remuestreos): **35** variables aparecen en ≥ 90 % de los remuestreos, **60** en ≥ 50 % y **97** en menos de la mitad → «las variables que Lasso eligió» dependen en parte de la muestra."])
-    nota(101, 104)
-
-
-def pag_comparacion():
-    encabezado("13 · Comparación final de modelos", "Mismo protocolo para todos: ajuste en el 50 % de entrenamiento, evaluación en el 50 % de prueba")
-    metricas([("Mejor", "Lasso (mínimo)"), ("Error típico", "12.6 %"), ("MCO 157 cols.", "13.8 %"), ("Regresión simple", "32.0 %"), ("Solo promedio", "47.8 %")])
-    t = st.tabs(["Ranking", "Incertidumbre 🔧", "10 particiones"])
-    with t[0]:
-        mostrar(108, tipos=["tabla"], idx=None)
-        st.caption("*Error aprox. (%) = (e^RMSE − 1) × 100*: error típico expresado como porcentaje del precio.")
-    with t[1]:
-        w_comparacion(); mostrar(110, tipos=["tabla"])
-    with t[2]:
-        mostrar(113, tipos=["texto"], expander_texto=False)
-        c = st.columns([3, 2])
-        with c[0]:
-            mostrar(113, tipos=["imagen"])
-        with c[1]:
-            mostrar(113, tipos=["tabla"])
-    puntos(["**Lasso (mínimo)** tiene el menor error de prueba: **12.6 %** del precio. Lasso adaptativo, 12.8 % (el bootstrap pareado no los distingue).",
-            "MCO con 157 columnas: **13.8 %**; regresión simple: **32.0 %**; solo el promedio: **47.8 %**.",
-            "Con **10 particiones aleatorias** Lasso (mín.) gana **6** veces, el adaptativo 3 y el garrote 1.",
-            "Interpretar → bloque curado / subconjunto BIC (14.4 %) o Lasso; predecir → Lasso. El aditivo con splines (14.1 %) aporta poco sobre el lineal curado (14.3 %)."])
-    nota(107, 109, 112)
-
-
-def pag_conclusiones():
-    encabezado("14 · Conclusiones, limitaciones y trabajo futuro", "Evidencia por hipótesis (borrador para ajustar con tu redacción)")
-    filas = [
-        ("H1 · Superficie y calidad dominan el precio", "Sí, con matices",
-         "Mayor correlación con log(precio): `OverallQual` 0.82 y `GrLivArea` 0.73. En Lasso (mín.) los mayores coeficientes estandarizados son `GrLivArea` (0.121) y `OverallQual` (0.089); antigüedad y terreno también pesan. El barrio sube el R² de 0.53 a 0.75."),
-        ("H2 · No linealidad", "Sí, en la antigüedad",
-         "Grado 2: R² 0.345 → 0.406 (cúbico p = 0.67); LOOCV y 10-fold minimizan en grado 2. Splines casi no añaden. En otras variables la curvatura gana poco."),
-        ("H3 · Interacción antigüedad × aire", "Significativa, poco relevante",
-         "F = 36.5 (p < 0.001) pero R² 0.364 → 0.380. Solo 95 casas sin aire central."),
-        ("H4 · Colinealidad y regularización", "Parcialmente",
-         "Ridge (0.125) y Lasso (0.119) mejoran a MCO (0.130) con 157 columnas. PCR elige M = 157: equivale a MCO."),
-        ("H5 · Estabilidad de Lasso", "Sí",
-         "35 variables en ≥ 90 % de remuestreos; 97 en menos de la mitad."),
-    ]
-    st.dataframe(pd.DataFrame(filas, columns=["Hipótesis", "Veredicto (borrador)", "Evidencia"]).set_index("Hipótesis"), width="stretch")
-    st.success("**Mejor modelo:** Lasso (mínimo), error típico de prueba ≈ **12.6 %** del precio. Para interpretar, el bloque curado o el subconjunto por BIC (≈ 14.4 %).")
-    txt = leer_md(115)
-    c = st.columns(2)
+    barra("Bootstrap: incertidumbre y estabilidad", "Extensión del curso")
+    kpis([("2,000", "remuestreos de las 1,458 casas"), ("1.5×", "error estándar bootstrap vs. clásico (OpenPorchSF)"), ("35 de 157", "variables estables en ≥ 90 % de remuestreos")])
+    c = st.columns([1.25, 1])
     with c[0]:
-        st.markdown("### 14.2 Limitaciones\n" + txt.split("### 14.2 Limitaciones")[1].split("### 14.3")[0])
+        with card("Bootstrap en vivo"):
+            w_bootstrap()
     with c[1]:
-        st.markdown("### 14.3 Trabajo futuro\n" + txt.split("### 14.3 Trabajo futuro")[1])
-    st.markdown("---")
-    st.markdown(leer_md(116))
+        with card("¿Qué tan estable es lo que elige Lasso?"):
+            img(105, 1)
+            m = st.columns(3)
+            m[0].metric("≥ 90 %", 35); m[1].metric("≥ 50 %", 60); m[2].metric("< 50 %", 97)
+    decision("En casi todos los coeficientes el IC bootstrap coincide con el clásico, salvo en 2; y solo 35 variables aparecen siempre en Lasso.",
+             "No interpretar «las variables que Lasso eligió» como únicas: las estables son la lista confiable.")
+
+
+def pag_final():
+    barra("Resultado final y conclusiones", "Comparación en la partición de prueba")
+    kpis([("12.6 %", "error típico · Lasso (mínimo)"), ("13.8 %", "MCO con 157 variables"), ("32 %", "regresión simple"), ("48 %", "solo el promedio")])
+    c = st.columns([1.5, 1])
+    with c[0]:
+        with card("Error de prueba con intervalo bootstrap 95 %"):
+            t = tabla(110, 1).reset_index().rename(columns={"index": "modelo"})
+            t.columns = ["modelo", "RMSE", "inf", "sup", "delta", "dinf", "dsup", "distinto"]
+            todos = st.toggle("Incluir referencias (regresión simple y solo el promedio)", value=False, key="cmp_refs")
+            claves = ["Lasso (mínimo)", "Lasso adaptativo", "Ridge", "MCO completo (157)", "MCO curado (18)", "Mejor subconjunto (BIC)"]
+            if todos:
+                claves += ["Regresión simple (GrLivArea)", "Solo intercepto (referencia)"]
+            t = t[t.modelo.isin(claves)].copy()
+            for col in ("RMSE", "inf", "sup"):
+                t[col] = (np.exp(t[col]) - 1) * 100
+            t["estado"] = np.where(t.distinto.str.contains("mejor"), "El mejor", np.where(t.distinto == "no", "No distinguible del mejor", "Peor que el mejor"))
+            base = alt.Chart(t).encode(y=alt.Y("modelo:N", sort=None, title=None))
+            rango = base.mark_rule(strokeWidth=3).encode(x=alt.X("inf:Q", title="Error típico (% del precio)", scale=alt.Scale(zero=False)), x2="sup:Q")
+            punto = base.mark_point(filled=True, size=130, opacity=1).encode(
+                x="RMSE:Q", color=alt.Color("estado:N", title=None, scale=alt.Scale(domain=["El mejor", "No distinguible del mejor", "Peor que el mejor"], range=[CYAN, MAGENTA, SLATE])),
+                tooltip=["modelo", alt.Tooltip("RMSE:Q", title="error %", format=".1f")])
+            st.altair_chart((rango + punto).properties(height=260), width="stretch")
+    with c[1]:
+        with card("¿Quién gana en 10 particiones?"):
+            v = tabla(113, 2)["veces mejor (de 10)"]
+            v = v[v > 0][::-1]
+            fig, ax = plt.subplots(figsize=(4.6, 2.9))
+            ax.barh(v.index, v.values, color=[CYAN if i == "Lasso (mínimo)" else AZUL for i in v.index]); ax.set(xlabel="Veces mejor (de 10)")
+            plt.tight_layout(); mostrar_fig(fig)
+    c = st.columns([1.5, 1])
+    with c[0]:
+        with card("Conclusiones por hipótesis"):
+            for cls, k, t in [("ok", "H1", "Superficie y calidad lideran; añadir el barrio sube el R² de 0.53 a 0.75."),
+                              ("ok", "H2", "Solo la antigüedad es claramente no lineal (grado 2)."),
+                              ("med", "H3", "Interacción significativa pero casi irrelevante (+0.016 de R²)."),
+                              ("med", "H4", "Ridge y Lasso mejoran a MCO; PCR no."),
+                              ("ok", "H5", "Solo 35 de 157 variables de Lasso son estables.")]:
+                st.markdown(f'<div class="concl"><span class="{cls}">{k}</span>{t}</div>', unsafe_allow_html=True)
+    with c[1]:
+        with card("Recomendación"):
+            st.markdown("**Predecir:** Lasso (mínimo) · error típico 12.6 %.")
+            st.markdown("**Interpretar:** bloque curado o subconjunto por BIC · ≈ 14.4 %.")
+            st.caption("Limitaciones: asociaciones, no causas · una sola ciudad · valores p tras seleccionar son optimistas.")
+    decision("Lasso tiene el menor error y gana 6 de 10 particiones; el adaptativo no se distingue de él.", "Quedarnos con Lasso para predecir y con el modelo curado para explicar.")
 
 
 PAGINAS = {
-    "🏠 Inicio": pag_inicio,
-    "0 · Planteamiento": pag_planteamiento,
-    "2 · Datos y exploración": pag_datos,
-    "3 · Regresión simple 🔧": pag_simple,
-    "4 · Regresión múltiple 🔧": pag_multiple,
-    "5 · Cualitativas e interacciones 🔧": pag_cualitativas,
-    "6 · No linealidad 🔧": pag_nolineal,
-    "7 · Splines": pag_splines,
-    "8 · Validación cruzada": pag_cv,
-    "9 · Selección de variables 🔧": pag_subconjuntos,
-    "10 · Ridge y Lasso 🔧": pag_regularizacion,
-    "11 · PCA y PCR": pag_pca,
-    "12 · Bootstrap 🔧": pag_bootstrap,
-    "13 · Comparación final 🔧": pag_comparacion,
-    "14 · Conclusiones": pag_conclusiones,
+    "1 · Problema y datos": pag_problema,
+    "2 · Regresión": pag_regresion,
+    "3 · Más allá de la recta": pag_forma,
+    "4 · Validación y selección": pag_validacion,
+    "5 · Ridge y Lasso": pag_regularizacion,
+    "6 · PCA y PCR": pag_pca,
+    "7 · Bootstrap": pag_bootstrap,
+    "8 · Resultado final": pag_final,
 }
+NOMBRES = list(PAGINAS)
+
+
+def mover(delta):
+    i = NOMBRES.index(st.session_state.pagina) + delta
+    st.session_state.pagina = NOMBRES[max(0, min(len(NOMBRES) - 1, i))]
+
 
 with st.sidebar:
-    st.markdown("### 🏠 Ames, Iowa")
-    st.caption("Proyecto final · Estadística Avanzada")
-    pagina = st.radio("Sección", list(PAGINAS), label_visibility="collapsed", key="pagina")
-    st.divider()
-    st.caption("🔧 = incluye widgets en vivo\n\nLos resultados provienen del notebook `Proyecto_Final_Ames.ipynb`.")
+    st.markdown('<div class="side-t">🏠 AMES, IOWA</div><div class="side-s">Proyecto final · Estadística Avanzada</div>', unsafe_allow_html=True)
+    st.radio("Sección", NOMBRES, label_visibility="collapsed", key="pagina")
 
-PAGINAS[pagina]()
+PAGINAS[st.session_state.pagina]()
+
+nav = st.columns([1, 1, 6])
+nav[0].button("← Anterior", on_click=mover, args=(-1,), disabled=st.session_state.pagina == NOMBRES[0], key="nav_prev")
+nav[1].button("Siguiente →", on_click=mover, args=(1,), disabled=st.session_state.pagina == NOMBRES[-1], key="nav_next")
