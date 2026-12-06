@@ -1,0 +1,11 @@
+Coeficientes:
+ Intercept    11.162
+GLA100        0.057
+
+Intervalos de confianza al 95 %:
+                 0       1
+Intercept  11.117  11.206
+GLA100      0.054   0.060
+
+Cada +100 pies² de superficie habitable se asocia con un cambio de 5.9 % en el precio.
+Correlación r = 0.7252  ->  r² = 0.5259  |  R² del modelo = 0.5259

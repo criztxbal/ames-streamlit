@@ -1,0 +1,2 @@
+Entrenamiento: (729, 157)  |  Prueba: (729, 157)
+log(precio) medio — entrenamiento: 12.025 | prueba: 12.023

@@ -1,0 +1,8 @@
+,p(interacción),R² sin,R² con
+HouseAge × CentralAir,1.892e-09,0.364,0.38
+TotalBsmtSF × CentralAir,0.04238,0.466,0.468
+OverallQual × CentralAir,0.0293,0.692,0.693
+GrLivArea × OverallQual,0.511,0.764,0.764
+GrLivArea × HouseAge,0.5131,0.733,0.733
+TotalBsmtSF × HouseAge,0.001194,0.548,0.551
+HouseAge × OverallQual,0.6215,0.695,0.696

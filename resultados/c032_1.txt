@@ -1,0 +1,2 @@
+Media de las estimaciones: [0.962 1.015] (verdadero: [1, 1])
+Correlación entre β̂0 y β̂1: -0.902

@@ -1,0 +1,1 @@
+¿PCA de scikit-learn == autovalores de la matriz de correlación? True

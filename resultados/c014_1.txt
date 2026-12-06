@@ -1,0 +1,11 @@
+Mayor correlación con log(precio) (entre las 35 numéricas/calificaciones):
+OverallQual     0.82
+GrLivArea       0.73
+ExterQual       0.68
+GarageCars      0.68
+KitchenQual     0.67
+GarageArea      0.66
+TotalBsmtSF     0.65
+BsmtQual        0.62
+GarageFinish    0.61
+FullBath        0.60

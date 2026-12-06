@@ -1,0 +1,6 @@
+GarageCars      5.5
+GrLivArea       5.3
+GarageArea      5.2
+OverallQual     3.6
+HouseAge        3.6
+TotRmsAbvGrd    3.5

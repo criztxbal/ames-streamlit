@@ -1,0 +1,6 @@
+,n_vars,variables
+R² ajustado,15,"OverallQual, OverallCond, GrLivArea, TotalBsmtSF, GarageCars, GarageArea, LogLotArea, HouseAge, RemodAge, Fireplaces, KitchenQual, ExterQual, WoodDeckSF, OpenPorchSF, CentralAir"
+Cp,13,"OverallQual, OverallCond, GrLivArea, TotalBsmtSF, GarageCars, GarageArea, LogLotArea, HouseAge, RemodAge, Fireplaces, KitchenQual, ExterQual, CentralAir"
+BIC,11,"OverallQual, OverallCond, GrLivArea, TotalBsmtSF, GarageCars, LogLotArea, HouseAge, RemodAge, Fireplaces, KitchenQual, CentralAir"
+CV (mínimo),15,"OverallQual, OverallCond, GrLivArea, TotalBsmtSF, GarageCars, GarageArea, LogLotArea, HouseAge, RemodAge, Fireplaces, KitchenQual, ExterQual, WoodDeckSF, OpenPorchSF, CentralAir"
+CV (1-SE),8,"OverallQual, OverallCond, GrLivArea, TotalBsmtSF, GarageCars, LogLotArea, HouseAge, KitchenQual"

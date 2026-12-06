@@ -1,0 +1,7 @@
+GrLivArea == FirstFlrSF + SecondFlrSF + LowQualFinSF : 100% de las filas
+TotalBsmtSF == BsmtFinSF1 + BsmtFinSF2 + BsmtUnfSF   : 100% de las filas
+
+Columnas eliminadas por casi constantes: ['Street', 'Utilities', 'Condition2', 'RoofMatl', 'Heating', 'LowQualFinSF', 'KitchenAbvGr', 'ThreeSsnPorch', 'PoolArea', 'PoolQC', 'MiscFeature', 'MiscVal']
+Faltantes restantes: {'LotFrontage': 259} (LotFrontage se imputa dentro de cada partición)
+
+Dataset depurado: 1458 casas × 62 variables explicativas (24 nominales)

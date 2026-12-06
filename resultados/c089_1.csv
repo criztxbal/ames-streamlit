@@ -1,0 +1,6 @@
+,error relativo,activas retenidas (de 20),inactivas retenidas (de 80)
+MCO,1.258,20.0,80.0
+Ridge,1.218,20.0,80.0
+Lasso,1.144,19.0,30.0
+Garrote no neg.,1.107,19.0,13.0
+Lasso adaptativo,1.111,19.0,14.0

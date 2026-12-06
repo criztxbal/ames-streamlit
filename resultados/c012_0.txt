@@ -1,0 +1,2 @@
+Precio: mín 34,900 | mediana 163,000 | máx 755,000
+Asimetría (skewness): precio = 1.88  ->  log(precio) = 0.12

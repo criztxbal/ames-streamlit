@@ -1,0 +1,7 @@
+,var_1,var_2,|r|
+0,GarageQual,GarageCond,0.96
+1,GarageCars,GarageArea,0.89
+2,Fireplaces,FireplaceQu,0.86
+3,GrLivArea,TotRmsAbvGrd,0.83
+4,OverallQual,ExterQual,0.72
+5,ExterQual,KitchenQual,0.71

@@ -1,0 +1,2 @@
+λ = 0.009032:  ¿Lasso propio == scikit-learn? True  (0.7 s)
+Variables distintas de cero: 44 de 157

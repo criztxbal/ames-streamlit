@@ -1,0 +1,1 @@
+PCR con M = 157 componentes -> RMSE de prueba = 0.1296  (MCO con las 157 columnas: 0.1296)

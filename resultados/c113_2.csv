@@ -1,0 +1,10 @@
+,RMSE medio,desv. est.,veces mejor (de 10)
+Lasso (mínimo),0.118,0.003,6
+Lasso adaptativo,0.118,0.004,3
+Garrote no negativo,0.12,0.004,1
+Ridge,0.122,0.003,0
+PCR,0.126,0.003,0
+MCO completo (157),0.127,0.002,0
+Aditivo con splines (curado),0.131,0.004,0
+MCO curado (18),0.132,0.004,0
+Mejor subconjunto (BIC),0.134,0.004,0

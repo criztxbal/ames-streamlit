@@ -1,0 +1,23 @@
+Forma original: (1460, 81)  |  duplicados: 0  |  Id único: True
+Columnas numéricas: 37  |  de texto: 43
+
+Columnas con NA según pandas: 19  |  filas con al menos un NA: 1460 de 1460
+PoolQC          1453
+MiscFeature     1406
+Alley           1369
+Fence           1179
+MasVnrType       872
+FireplaceQu      690
+LotFrontage      259
+GarageType        81
+GarageYrBlt       81
+GarageFinish      81
+GarageQual        81
+GarageCond        81
+BsmtExposure      38
+BsmtFinType2      38
+BsmtQual          37
+BsmtCond          37
+BsmtFinType1      37
+MasVnrArea         8
+Electrical         1

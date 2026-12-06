@@ -1,0 +1,2 @@
+262,143 modelos evaluados en 0.53 s
+Tamaño óptimo según cada criterio: {'R2_ajust': 15, 'Cp': 13, 'BIC': 11}

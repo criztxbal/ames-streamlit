@@ -1,0 +1,10 @@
+Componentes con autovalor > 1 (Kaiser): 10  |  componentes para llegar al 80 % de varianza: 15
+     autovalor  % varianza  % acumulado
+PC1       9.13       26.07        26.07
+PC2       2.89        8.27        34.34
+PC3       2.23        6.37        40.71
+PC4       1.87        5.35        46.06
+PC5       1.70        4.85        50.91
+PC6       1.34        3.82        54.72
+PC7       1.29        3.70        58.42
+PC8       1.12        3.20        61.62

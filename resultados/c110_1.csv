@@ -1,0 +1,15 @@
+,RMSE,IC95 inf,IC95 sup,Δ vs. mejor,Δ IC95 inf,Δ IC95 sup,¿distinto del mejor?
+Lasso (mínimo),0.119,0.105,0.133,0.0,0.0,0.0,— (mejor)
+Lasso adaptativo,0.12,0.106,0.134,0.001,-0.0002,0.003,no
+Garrote no negativo,0.122,0.109,0.136,0.004,0.0011,0.006,sí
+Lasso (1-SE),0.123,0.109,0.137,0.004,0.0016,0.007,sí
+Ridge,0.125,0.111,0.139,0.006,0.0031,0.01,sí
+MCO completo (157),0.13,0.116,0.143,0.011,0.0067,0.015,sí
+PCR,0.13,0.116,0.143,0.011,0.0067,0.015,sí
+Aditivo con splines (curado),0.132,0.117,0.146,0.013,0.0077,0.017,sí
+"Mejor subconjunto (CV, mínimo)",0.134,0.12,0.148,0.015,0.0099,0.02,sí
+MCO curado (18),0.134,0.12,0.149,0.015,0.0101,0.02,sí
+Mejor subconjunto (BIC),0.135,0.121,0.149,0.016,0.011,0.02,sí
+"Mejor subconjunto (CV, 1-SE)",0.137,0.123,0.152,0.018,0.0128,0.024,sí
+Regresión simple (GrLivArea),0.278,0.261,0.297,0.159,0.143,0.175,sí
+Solo intercepto (referencia),0.391,0.37,0.412,0.272,0.2521,0.293,sí

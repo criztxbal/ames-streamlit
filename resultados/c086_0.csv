@@ -1,0 +1,8 @@
+,n.º variables,parámetro,RMSE prueba
+MCO,157,sin penalización,0.13
+Ridge,157,α = 52.7,0.125
+Lasso (min),64,α = 0.00391 (min),0.119
+Lasso (1-SE),44,α = 0.00903 (1se),0.123
+Lasso adaptativo,55,γ = 1.0,0.12
+Garrote no neg.,63,inicial: MCO,0.122
+Solo intercepto (referencia),0,—,0.391

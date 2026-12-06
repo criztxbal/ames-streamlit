@@ -1,0 +1,7 @@
+,RMSE CV (media),desv. entre pliegues (MSE)
+B-spline cúbico (6 nodos internos),0.308,0.014
+B-spline cúbico (3 nodos internos),0.308,0.014
+Polinomio grado 2,0.309,0.015
+Polinomio grado 3,0.309,0.015
+log(1 + edad),0.312,0.015
+Lineal,0.324,0.016

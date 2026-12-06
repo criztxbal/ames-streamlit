@@ -1,0 +1,5 @@
+Variables en el PCA: 35
+% de varianza explicada por las primeras 4 componentes
+              PC1   PC2  PC3  PC4
+covarianza   62.4  22.4  6.0  4.4
+correlación  26.1   8.3  6.4  5.3

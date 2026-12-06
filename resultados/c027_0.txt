@@ -1,0 +1,1 @@
+Predictor menos significativo del modelo con 18 variables: OpenPorchSF (p = 0.446)

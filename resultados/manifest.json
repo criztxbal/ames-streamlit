@@ -1,0 +1,498 @@
+{
+ "5": [
+  {
+   "tipo": "texto",
+   "archivo": "c005_0.txt"
+  }
+ ],
+ "7": [
+  {
+   "tipo": "texto",
+   "archivo": "c007_0.txt"
+  }
+ ],
+ "9": [
+  {
+   "tipo": "texto",
+   "archivo": "c009_0.txt"
+  }
+ ],
+ "11": [
+  {
+   "tipo": "imagen",
+   "archivo": "c011_0.png"
+  }
+ ],
+ "12": [
+  {
+   "tipo": "texto",
+   "archivo": "c012_0.txt"
+  },
+  {
+   "tipo": "imagen",
+   "archivo": "c012_1.png"
+  }
+ ],
+ "13": [
+  {
+   "tipo": "imagen",
+   "archivo": "c013_0.png"
+  }
+ ],
+ "14": [
+  {
+   "tipo": "imagen",
+   "archivo": "c014_0.png"
+  },
+  {
+   "tipo": "texto",
+   "archivo": "c014_1.txt"
+  }
+ ],
+ "15": [
+  {
+   "tipo": "tabla",
+   "archivo": "c015_0.csv"
+  }
+ ],
+ "18": [
+  {
+   "tipo": "texto",
+   "archivo": "c018_0.txt"
+  }
+ ],
+ "19": [
+  {
+   "tipo": "texto",
+   "archivo": "c019_0.txt"
+  },
+  {
+   "tipo": "tabla",
+   "archivo": "c019_1.csv"
+  }
+ ],
+ "21": [
+  {
+   "tipo": "imagen",
+   "archivo": "c021_0.png"
+  }
+ ],
+ "23": [
+  {
+   "tipo": "imagen",
+   "archivo": "c023_0.png"
+  },
+  {
+   "tipo": "tabla",
+   "archivo": "c023_1.csv"
+  }
+ ],
+ "26": [
+  {
+   "tipo": "texto",
+   "archivo": "c026_0.txt"
+  }
+ ],
+ "27": [
+  {
+   "tipo": "texto",
+   "archivo": "c027_0.txt"
+  },
+  {
+   "tipo": "tabla",
+   "archivo": "c027_1.csv"
+  }
+ ],
+ "28": [
+  {
+   "tipo": "texto",
+   "archivo": "c028_0.txt"
+  },
+  {
+   "tipo": "tabla",
+   "archivo": "c028_1.csv"
+  }
+ ],
+ "30": [
+  {
+   "tipo": "texto",
+   "archivo": "c030_0.txt"
+  }
+ ],
+ "32": [
+  {
+   "tipo": "imagen",
+   "archivo": "c032_0.png"
+  },
+  {
+   "tipo": "texto",
+   "archivo": "c032_1.txt"
+  }
+ ],
+ "34": [
+  {
+   "tipo": "imagen",
+   "archivo": "c034_0.png"
+  },
+  {
+   "tipo": "texto",
+   "archivo": "c034_1.txt"
+  }
+ ],
+ "35": [
+  {
+   "tipo": "imagen",
+   "archivo": "c035_0.png"
+  },
+  {
+   "tipo": "tabla",
+   "archivo": "c035_1.csv"
+  }
+ ],
+ "38": [
+  {
+   "tipo": "tabla",
+   "archivo": "c038_0.csv"
+  }
+ ],
+ "40": [
+  {
+   "tipo": "texto",
+   "archivo": "c040_0.txt"
+  },
+  {
+   "tipo": "tabla",
+   "archivo": "c040_1.csv"
+  }
+ ],
+ "41": [
+  {
+   "tipo": "imagen",
+   "archivo": "c041_0.png"
+  }
+ ],
+ "43": [
+  {
+   "tipo": "texto",
+   "archivo": "c043_0.txt"
+  },
+  {
+   "tipo": "imagen",
+   "archivo": "c043_1.png"
+  }
+ ],
+ "46": [
+  {
+   "tipo": "tabla",
+   "archivo": "c046_0.csv"
+  }
+ ],
+ "48": [
+  {
+   "tipo": "texto",
+   "archivo": "c048_0.txt"
+  },
+  {
+   "tipo": "tabla",
+   "archivo": "c048_1.csv"
+  }
+ ],
+ "49": [
+  {
+   "tipo": "imagen",
+   "archivo": "c049_0.png"
+  }
+ ],
+ "50": [
+  {
+   "tipo": "imagen",
+   "archivo": "c050_0.png"
+  }
+ ],
+ "53": [
+  {
+   "tipo": "imagen",
+   "archivo": "c053_0.png"
+  }
+ ],
+ "55": [
+  {
+   "tipo": "texto",
+   "archivo": "c055_0.txt"
+  },
+  {
+   "tipo": "imagen",
+   "archivo": "c055_1.png"
+  }
+ ],
+ "57": [
+  {
+   "tipo": "texto",
+   "archivo": "c057_0.txt"
+  },
+  {
+   "tipo": "imagen",
+   "archivo": "c057_1.png"
+  }
+ ],
+ "60": [
+  {
+   "tipo": "texto",
+   "archivo": "c060_0.txt"
+  }
+ ],
+ "62": [
+  {
+   "tipo": "imagen",
+   "archivo": "c062_0.png"
+  },
+  {
+   "tipo": "texto",
+   "archivo": "c062_1.txt"
+  }
+ ],
+ "64": [
+  {
+   "tipo": "tabla",
+   "archivo": "c064_0.csv"
+  }
+ ],
+ "66": [
+  {
+   "tipo": "texto",
+   "archivo": "c066_0.txt"
+  }
+ ],
+ "69": [
+  {
+   "tipo": "texto",
+   "archivo": "c069_0.txt"
+  },
+  {
+   "tipo": "imagen",
+   "archivo": "c069_1.png"
+  }
+ ],
+ "70": [
+  {
+   "tipo": "tabla",
+   "archivo": "c070_0.csv"
+  }
+ ],
+ "72": [
+  {
+   "tipo": "texto",
+   "archivo": "c072_0.txt"
+  }
+ ],
+ "74": [
+  {
+   "tipo": "texto",
+   "archivo": "c074_0.txt"
+  },
+  {
+   "tipo": "imagen",
+   "archivo": "c074_1.png"
+  },
+  {
+   "tipo": "tabla",
+   "archivo": "c074_2.csv"
+  }
+ ],
+ "75": [
+  {
+   "tipo": "texto",
+   "archivo": "c075_0.txt"
+  }
+ ],
+ "78": [
+  {
+   "tipo": "imagen",
+   "archivo": "c078_0.png"
+  },
+  {
+   "tipo": "texto",
+   "archivo": "c078_1.txt"
+  }
+ ],
+ "80": [
+  {
+   "tipo": "imagen",
+   "archivo": "c080_0.png"
+  }
+ ],
+ "82": [
+  {
+   "tipo": "imagen",
+   "archivo": "c082_0.png"
+  },
+  {
+   "tipo": "texto",
+   "archivo": "c082_1.txt"
+  }
+ ],
+ "84": [
+  {
+   "tipo": "texto",
+   "archivo": "c084_0.txt"
+  }
+ ],
+ "86": [
+  {
+   "tipo": "tabla",
+   "archivo": "c086_0.csv"
+  }
+ ],
+ "87": [
+  {
+   "tipo": "texto",
+   "archivo": "c087_0.txt"
+  },
+  {
+   "tipo": "imagen",
+   "archivo": "c087_1.png"
+  }
+ ],
+ "89": [
+  {
+   "tipo": "texto",
+   "archivo": "c089_0.txt"
+  },
+  {
+   "tipo": "tabla",
+   "archivo": "c089_1.csv"
+  }
+ ],
+ "90": [
+  {
+   "tipo": "texto",
+   "archivo": "c090_0.txt"
+  },
+  {
+   "tipo": "imagen",
+   "archivo": "c090_1.png"
+  },
+  {
+   "tipo": "tabla",
+   "archivo": "c090_2.csv"
+  }
+ ],
+ "93": [
+  {
+   "tipo": "texto",
+   "archivo": "c093_0.txt"
+  },
+  {
+   "tipo": "imagen",
+   "archivo": "c093_1.png"
+  },
+  {
+   "tipo": "texto",
+   "archivo": "c093_2.txt"
+  }
+ ],
+ "95": [
+  {
+   "tipo": "texto",
+   "archivo": "c095_0.txt"
+  },
+  {
+   "tipo": "imagen",
+   "archivo": "c095_1.png"
+  }
+ ],
+ "97": [
+  {
+   "tipo": "imagen",
+   "archivo": "c097_0.png"
+  },
+  {
+   "tipo": "imagen",
+   "archivo": "c097_1.png"
+  },
+  {
+   "tipo": "tabla",
+   "archivo": "c097_2.csv"
+  }
+ ],
+ "99": [
+  {
+   "tipo": "imagen",
+   "archivo": "c099_0.png"
+  },
+  {
+   "tipo": "texto",
+   "archivo": "c099_1.txt"
+  }
+ ],
+ "102": [
+  {
+   "tipo": "texto",
+   "archivo": "c102_0.txt"
+  },
+  {
+   "tipo": "tabla",
+   "archivo": "c102_1.csv"
+  }
+ ],
+ "103": [
+  {
+   "tipo": "imagen",
+   "archivo": "c103_0.png"
+  }
+ ],
+ "105": [
+  {
+   "tipo": "texto",
+   "archivo": "c105_0.txt"
+  },
+  {
+   "tipo": "imagen",
+   "archivo": "c105_1.png"
+  },
+  {
+   "tipo": "tabla",
+   "archivo": "c105_2.csv"
+  }
+ ],
+ "108": [
+  {
+   "tipo": "texto",
+   "archivo": "c108_0.txt"
+  },
+  {
+   "tipo": "tabla",
+   "archivo": "c108_1.csv"
+  }
+ ],
+ "110": [
+  {
+   "tipo": "texto",
+   "archivo": "c110_0.txt"
+  },
+  {
+   "tipo": "tabla",
+   "archivo": "c110_1.csv"
+  }
+ ],
+ "111": [
+  {
+   "tipo": "imagen",
+   "archivo": "c111_0.png"
+  }
+ ],
+ "113": [
+  {
+   "tipo": "texto",
+   "archivo": "c113_0.txt"
+  },
+  {
+   "tipo": "imagen",
+   "archivo": "c113_1.png"
+  },
+  {
+   "tipo": "tabla",
+   "archivo": "c113_2.csv"
+  }
+ ]
+}

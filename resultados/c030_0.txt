@@ -1,0 +1,6 @@
+¿Coeficientes iguales a statsmodels?  True
+¿Errores estándar iguales?            True
+¿Valores p iguales?                   True
+RSE manual = 0.1270  |  RSE statsmodels = 0.1270
+
+Simple: β1 = Sxy/Sxx = 0.0571, β0 = ȳ - β1·x̄ = 11.1619  |  statsmodels: [11.1619  0.0571]

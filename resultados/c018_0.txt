@@ -1,0 +1,25 @@
+                            OLS Regression Results                            
+==============================================================================
+Dep. Variable:               LogPrice   R-squared:                       0.526
+Model:                            OLS   Adj. R-squared:                  0.526
+Method:                 Least Squares   F-statistic:                     1615.
+Date:                Fri, 04 Dec 2026   Prob (F-statistic):          2.97e-238
+Time:                        02:48:28   Log-Likelihood:                -187.20
+No. Observations:                1458   AIC:                             378.4
+Df Residuals:                    1456   BIC:                             389.0
+Df Model:                           1                                         
+Covariance Type:            nonrobust                                         
+==============================================================================
+                 coef    std err          t      P>|t|      [0.025      0.975]
+------------------------------------------------------------------------------
+Intercept     11.1619      0.023    493.233      0.000      11.118      11.206
+GLA100         0.0571      0.001     40.191      0.000       0.054       0.060
+==============================================================================
+Omnibus:                      107.544   Durbin-Watson:                   2.011
+Prob(Omnibus):                  0.000   Jarque-Bera (JB):              178.677
+Skew:                          -0.545   Prob(JB):                     1.59e-39
+Kurtosis:                       4.324   Cond. No.                         50.2
+==============================================================================
+
+Notes:
+[1] Standard Errors assume that the covariance matrix of the errors is correctly specified.

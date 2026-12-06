@@ -1,0 +1,1 @@
+Mejor modelo en la partición de prueba: Lasso (mínimo)

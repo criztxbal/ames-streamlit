@@ -1,0 +1,6 @@
+Prueba F: ¿aporta el barrio una vez controlada la superficie?
+   df_resid      ssr  df_diff  ss_diff       F  Pr(>F)
+0    1456.0  110.358      0.0      NaN     NaN     NaN
+1    1437.0   58.097     19.0   52.261  68.034     0.0
+
+R² sin barrio: 0.526  ->  con barrio: 0.750

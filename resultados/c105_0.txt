@@ -1,0 +1,5 @@
+200 remuestreos en 4 s  |  α = 0.00391
+Variables seleccionadas en ≥ 90 % de los remuestreos: 35
+Variables seleccionadas en ≥ 50 % de los remuestreos: 60
+Variables seleccionadas en < 50 % pero al menos 1 vez : 97
+Variables nunca seleccionadas                        : 0

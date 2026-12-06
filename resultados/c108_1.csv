@@ -1,0 +1,15 @@
+,RMSE (log),error aprox. (%),MAE (log),R² prueba,n.º variables / comp.,detalle
+Lasso (mínimo),0.119,12.606,0.082,0.908,64,α = 0.00391 (min)
+Lasso adaptativo,0.12,12.769,0.082,0.905,55,γ = 1.0
+Garrote no negativo,0.122,13.029,0.084,0.902,63,inicial: MCO
+Lasso (1-SE),0.123,13.105,0.087,0.901,44,α = 0.00903 (1se)
+Ridge,0.125,13.317,0.086,0.898,157,α = 52.7
+MCO completo (157),0.13,13.832,0.089,0.89,157,sin penalización
+PCR,0.13,13.832,0.089,0.89,157,M = 157 componentes
+Aditivo con splines (curado),0.132,14.05,0.093,0.887,18,"splines en GrLivArea, HouseAge, TotalBsmtSF"
+"Mejor subconjunto (CV, mínimo)",0.134,14.308,0.095,0.883,15,criterio: CV
+MCO curado (18),0.134,14.32,0.095,0.883,18,sin penalización
+Mejor subconjunto (BIC),0.135,14.412,0.096,0.881,11,criterio: BIC
+"Mejor subconjunto (CV, 1-SE)",0.137,14.699,0.098,0.877,8,criterio: CV1SE
+Regresión simple (GrLivArea),0.278,32.038,0.21,0.494,1,sin penalización
+Solo intercepto (referencia),0.391,47.817,0.305,-0.0,0,solo intercepto

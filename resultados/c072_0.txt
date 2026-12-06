@@ -1,0 +1,17 @@
+Variables del mejor modelo para los tamaños [7, 11] (óptimo por BIC y tamaño 7 de referencia):
+
+--- Exhaustiva ---
+  tamaño 7: OverallQual, OverallCond, GrLivArea, TotalBsmtSF, GarageCars, LogLotArea, HouseAge
+  tamaño 11: OverallQual, OverallCond, GrLivArea, TotalBsmtSF, GarageCars, LogLotArea, HouseAge, RemodAge, Fireplaces, KitchenQual, CentralAir
+
+--- Forward ---
+  tamaño 7: OverallQual, OverallCond, GrLivArea, TotalBsmtSF, LogLotArea, HouseAge, RemodAge
+  tamaño 11: OverallQual, OverallCond, GrLivArea, TotalBsmtSF, GarageCars, LogLotArea, HouseAge, RemodAge, Fireplaces, KitchenQual, CentralAir
+
+--- Backward ---
+  tamaño 7: OverallQual, OverallCond, GrLivArea, TotalBsmtSF, GarageCars, LogLotArea, HouseAge
+  tamaño 11: OverallQual, OverallCond, GrLivArea, TotalBsmtSF, GarageCars, LogLotArea, HouseAge, RemodAge, Fireplaces, KitchenQual, CentralAir
+
+Exceso de RSS respecto a la búsqueda exhaustiva (%), máximo sobre todos los tamaños:
+forward     10.582
+backward     4.706

@@ -1,0 +1,16 @@
+,frecuencia,coef. medio (si se elige),signo consistente
+OverallQual,1.0,0.087,1.0
+OverallCond,1.0,0.038,1.0
+HeatingQC,1.0,0.015,1.0
+GrLivArea,1.0,0.117,1.0
+BsmtExposure,1.0,0.009,1.0
+TotalBsmtSF,1.0,0.047,1.0
+GarageCars,1.0,0.03,1.0
+Neighborhood_StoneBr,1.0,0.015,1.0
+Condition1_Norm,1.0,0.013,1.0
+HouseAge,1.0,-0.039,1.0
+RemodAge,1.0,-0.016,1.0
+LogLotArea,1.0,0.041,1.0
+OpenPorchSF,1.0,0.01,1.0
+Exterior1st_BrkFace,1.0,0.012,1.0
+BsmtFinType1_Unf,1.0,-0.017,1.0
